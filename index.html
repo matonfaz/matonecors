@@ -334,11 +334,14 @@
       <div class="bg-card border border-borderdark rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-base font-extrabold text-amber-400">Corte Financiero y Gastos de Bazar</h2>
-          <p class="text-xs text-zinc-400">Selecciona una jornada específica o consulta el acumulado anual</p>
+          <p class="text-xs text-zinc-400">Filtra por año y jornada para consultar tus KPIs y el estado mensual consolidado</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="dash-filtro-fecha" onchange="renderizarDashboard()" class="bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white font-bold">
-            <option value="ALL">📅 Acumulado Total (Todas las fechas)</option>
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <select id="dash-filtro-anio" onchange="alCambiarAnioDashboard()" aria-label="Filtrar Dashboard por año" class="flex-1 sm:flex-none bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-xs text-amber-300 font-bold focus:border-amber-500 focus:outline-none">
+            <option value="ALL">📆 Todos los años</option>
+          </select>
+          <select id="dash-filtro-fecha" onchange="renderizarDashboard()" aria-label="Filtrar Dashboard por jornada" class="flex-1 sm:flex-none bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white font-bold focus:border-amber-500 focus:outline-none">
+            <option value="ALL">📅 Acumulado del año (Todas las jornadas)</option>
           </select>
         </div>
       </div>
@@ -368,7 +371,7 @@
         <div class="col-span-2 sm:col-span-1 bg-emerald-950/30 border border-emerald-700/60 rounded-xl p-3.5">
           <p class="text-[11px] text-emerald-300 font-bold uppercase">Utilidad Neta Matón</p>
           <p id="kpi-neta-maton" class="text-xl font-black text-emerald-400 mt-1 font-mono">$0.00</p>
-          <p class="text-[11px] text-emerald-300/70 mt-0.5">Libre tras gastos</p>
+          <p class="text-[11px] text-emerald-300/70 mt-0.5">Ingreso Neto − Dueños − Gastos</p>
         </div>
       </div>
 
@@ -418,12 +421,15 @@
         </div>
 
         <div class="lg:col-span-8 bg-card border border-borderdark rounded-xl p-4">
-          <h3 class="text-sm font-extrabold text-white border-b border-zinc-800 pb-2 mb-3">📈 Estado Financiero Mensual Consolidado</h3>
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2 mb-3">
+            <h3 class="text-sm font-extrabold text-white">📈 Estado Financiero Mensual Consolidado <span id="dash-titulo-anio" class="text-amber-400 font-mono text-xs ml-1"></span></h3>
+            <span class="text-[11px] text-zinc-500 font-mono">Neta MR = Ingreso Neto − Gastos Bazar − Liq. Dueños</span>
+          </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
               <thead class="bg-zinc-900 text-zinc-400">
                 <tr>
-                  <th class="p-2.5">Mes</th>
+                  <th class="p-2.5">Mes (YYYY-MM)</th>
                   <th class="p-2.5 text-right">Artículos</th>
                   <th class="p-2.5 text-right">Venta Bruta</th>
                   <th class="p-2.5 text-right">Com. CLIP</th>
@@ -1820,6 +1826,7 @@
       actualizarPreviewIdPOS();
       actualizarBadgeCola();
       actualizarSelectorConsignatariosPOS();
+      actualizarSelectorAniosDashboard();
       actualizarSelectorFechasDashboard();
       renderizarTablaVentasPOS();
       renderizarDashboard();
@@ -2030,17 +2037,119 @@
       }
     }
 
+    let dashAnioElegidoPorUsuario = false;
+
+    function obtenerAnioDeFecha(fecha, fallbackAnio) {
+      const f = String(fecha || "").trim();
+      if (/^\d{4}-/.test(f)) return f.substring(0, 4);
+      const a = parseInt(fallbackAnio, 10);
+      return (!isNaN(a) && a >= 1900 && a <= 2100) ? String(a) : "";
+    }
+
+    function obtenerMesYYYYMM(fecha) {
+      const f = String(fecha || "").trim();
+      const match = f.match(/^(\d{4})-(\d{2})/);
+      if (!match) return "";
+      const mesNum = parseInt(match[2], 10);
+      if (mesNum < 1 || mesNum > 12) return "";
+      return `${match[1]}-${match[2]}`;
+    }
+
+    function obtenerIngresoNetoVenta(v) {
+      const mPago = String(v.metodo || "").toLowerCase();
+      if (mPago.includes("cortes") || mPago.includes("promo")) return 0;
+      const netoGuardado = Number(v.ingresoNeto);
+      const precio = Number(v.precio) || 0;
+      if (!isNaN(netoGuardado) && (netoGuardado !== 0 || precio === 0)) {
+        return netoGuardado;
+      }
+      return +(precio - (Number(v.comClip) || 0) - (Number(v.envio) || 0)).toFixed(2);
+    }
+
+    function actualizarSelectorAniosDashboard() {
+      const sel = document.getElementById("dash-filtro-anio");
+      if (!sel) return;
+
+      const valorActual = sel.value || "ALL";
+      const conteoPorAnio = {};
+      const aniosConVentasSet = new Set();
+      const aniosTodosSet = new Set();
+
+      appState.ventas.forEach(v => {
+        const anio = obtenerAnioDeFecha(v.fecha, v.anio);
+        if (!anio) return;
+        aniosConVentasSet.add(anio);
+        aniosTodosSet.add(anio);
+        conteoPorAnio[anio] = (conteoPorAnio[anio] || 0) + 1;
+      });
+
+      Object.keys(appState.gastosDiarios).forEach(f => {
+        const anio = obtenerAnioDeFecha(f);
+        if (anio) aniosTodosSet.add(anio);
+      });
+
+      const aniosConVentas = Array.from(aniosConVentasSet).sort().reverse();
+      const aniosOrdenados = Array.from(aniosTodosSet).sort().reverse();
+      const anioActualCalendario = String(new Date().getFullYear());
+
+      let anioPorDefecto = "ALL";
+      if (aniosConVentasSet.has(anioActualCalendario)) {
+        anioPorDefecto = anioActualCalendario;
+      } else if (aniosConVentas.length > 0) {
+        anioPorDefecto = aniosConVentas[0];
+      } else if (aniosOrdenados.length > 0) {
+        anioPorDefecto = aniosOrdenados[0];
+      }
+
+      const opciones = aniosOrdenados.map(anio => {
+        const n = conteoPorAnio[anio] || 0;
+        return `<option value="${anio}">📅 Año ${anio}${n > 0 ? ` (${n} ventas)` : ""}</option>`;
+      });
+      opciones.push(`<option value="ALL">📆 Todos los años (${appState.ventas.length} ventas)</option>`);
+
+      sel.innerHTML = opciones.join("");
+
+      if (dashAnioElegidoPorUsuario && (valorActual === "ALL" || aniosTodosSet.has(valorActual))) {
+        sel.value = valorActual;
+      } else {
+        sel.value = anioPorDefecto;
+      }
+    }
+
+    function alCambiarAnioDashboard() {
+      dashAnioElegidoPorUsuario = true;
+      actualizarSelectorFechasDashboard();
+      renderizarDashboard();
+    }
+
     function actualizarSelectorFechasDashboard() {
       const sel = document.getElementById("dash-filtro-fecha");
+      if (!sel) return;
+      const filtroAnio = document.getElementById("dash-filtro-anio")?.value || "ALL";
       const valorActual = sel.value || "ALL";
-      const fechasSet = new Set(appState.ventas.map(v => v.fecha).filter(Boolean));
-      Object.keys(appState.gastosDiarios).forEach(f => fechasSet.add(f));
-      const fechasOrdenadas = Array.from(fechasSet).sort().reverse();
 
-      sel.innerHTML = `<option value="ALL">📅 Acumulado Total (${fechasOrdenadas.length} jornadas)</option>` +
+      const fechasSet = new Set();
+      appState.ventas.forEach(v => {
+        if (!v.fecha) return;
+        if (filtroAnio === "ALL" || obtenerAnioDeFecha(v.fecha, v.anio) === filtroAnio) {
+          fechasSet.add(v.fecha);
+        }
+      });
+      Object.keys(appState.gastosDiarios).forEach(f => {
+        if (filtroAnio === "ALL" || obtenerAnioDeFecha(f) === filtroAnio) {
+          fechasSet.add(f);
+        }
+      });
+
+      const fechasOrdenadas = Array.from(fechasSet).sort().reverse();
+      const etiquetaAcumulado = filtroAnio === "ALL"
+        ? `Acumulado Total (${fechasOrdenadas.length} jornadas)`
+        : `Acumulado ${filtroAnio} (${fechasOrdenadas.length} jornadas)`;
+
+      sel.innerHTML = `<option value="ALL">📅 ${etiquetaAcumulado}</option>` +
         fechasOrdenadas.map(f => `<option value="${f}">🗓️ Jornada: ${f}</option>`).join("");
 
-      if (fechasSet.has(valorActual)) sel.value = valorActual;
+      sel.value = fechasSet.has(valorActual) ? valorActual : "ALL";
     }
 
     function guardarGastoDiario(e) {
@@ -2056,108 +2165,176 @@
     }
 
     function renderizarDashboard() {
-      const filtroFecha = document.getElementById("dash-filtro-fecha").value;
-      const ventasFiltradas = filtroFecha === "ALL" ? appState.ventas : appState.ventas.filter(v => v.fecha === filtroFecha);
+      const filtroAnio = document.getElementById("dash-filtro-anio")?.value || "ALL";
+      const filtroFecha = document.getElementById("dash-filtro-fecha")?.value || "ALL";
 
-      let bruta = 0, clip = 0, duenos = 0, gananciaBrutaMaton = 0;
+      const ventasDelAnio = filtroAnio === "ALL"
+        ? appState.ventas
+        : appState.ventas.filter(v => obtenerAnioDeFecha(v.fecha, v.anio) === filtroAnio);
+
+      const ventasFiltradas = filtroFecha === "ALL"
+        ? ventasDelAnio
+        : ventasDelAnio.filter(v => v.fecha === filtroFecha);
+
+      const gastosDelAnioEntries = Object.entries(appState.gastosDiarios).filter(([fecha]) =>
+        filtroAnio === "ALL" || obtenerAnioDeFecha(fecha) === filtroAnio
+      );
+
+      let bruta = 0, clip = 0, ingresoNetoTotal = 0, duenos = 0;
       ventasFiltradas.forEach(v => {
-        bruta += v.precio;
-        clip += v.comClip;
-        duenos += v.gananciaDueno;
-        gananciaBrutaMaton += v.gananciaMaton;
+        bruta += Number(v.precio) || 0;
+        clip += Number(v.comClip) || 0;
+        ingresoNetoTotal += obtenerIngresoNetoVenta(v);
+        duenos += Number(v.gananciaDueno) || 0;
       });
 
       let gastosBazar = 0;
       if (filtroFecha === "ALL") {
-        Object.values(appState.gastosDiarios).forEach(g => { gastosBazar += (g.renta - g.apoyo) + g.otros; });
+        gastosDelAnioEntries.forEach(([, g]) => {
+          gastosBazar += ((Number(g.renta) || 0) - (Number(g.apoyo) || 0)) + (Number(g.otros) || 0);
+        });
       } else {
         const g = appState.gastosDiarios[filtroFecha] || { renta: 0, apoyo: 0, otros: 0 };
-        gastosBazar = (g.renta - g.apoyo) + g.otros;
+        gastosBazar = ((Number(g.renta) || 0) - (Number(g.apoyo) || 0)) + (Number(g.otros) || 0);
       }
 
-      const netaMaton = gananciaBrutaMaton - gastosBazar;
+      // Fórmula reconciliada: Ganancia Neta MR = Ingreso Neto - Liq. Dueños - Gastos Bazar
+      const netaMaton = +(ingresoNetoTotal - duenos - gastosBazar).toFixed(2);
 
-      document.getElementById("kpi-bruta").textContent = `$${bruta.toLocaleString("es-MX", { minimumFractionDigits: 2 })}`;
+      document.getElementById("kpi-bruta").textContent = formatearMonedaMX(bruta);
       document.getElementById("kpi-items").textContent = `${ventasFiltradas.length} artículos`;
-      document.getElementById("kpi-clip").textContent = `-$${clip.toLocaleString("es-MX", { minimumFractionDigits: 2 })}`;
-      document.getElementById("kpi-duenos").textContent = `$${duenos.toLocaleString("es-MX", { minimumFractionDigits: 2 })}`;
-      document.getElementById("kpi-gastos").textContent = `-$${gastosBazar.toLocaleString("es-MX", { minimumFractionDigits: 2 })}`;
-      document.getElementById("kpi-neta-maton").textContent = `$${netaMaton.toLocaleString("es-MX", { minimumFractionDigits: 2 })}`;
+      document.getElementById("kpi-clip").textContent = clip > 0 ? `-${formatearMonedaMX(clip)}` : "$0.00";
+      document.getElementById("kpi-duenos").textContent = formatearMonedaMX(duenos);
+      document.getElementById("kpi-gastos").textContent = gastosBazar > 0 ? `-${formatearMonedaMX(gastosBazar)}` : formatearMonedaMX(-gastosBazar);
+      const kpiNetaEl = document.getElementById("kpi-neta-maton");
+      kpiNetaEl.textContent = formatearMonedaMX(netaMaton);
+      kpiNetaEl.classList.toggle("text-emerald-400", netaMaton >= 0);
+      kpiNetaEl.classList.toggle("text-red-400", netaMaton < 0);
 
+      // Últimos cortes diarios (filtrados por el año seleccionado)
       const mapaFechas = {};
-      appState.ventas.forEach(v => {
+      ventasDelAnio.forEach(v => {
         if (!v.fecha) return;
-        if (!mapaFechas[v.fecha]) mapaFechas[v.fecha] = { items: 0, bruto: 0, maton: 0 };
+        if (!mapaFechas[v.fecha]) mapaFechas[v.fecha] = { items: 0, bruto: 0, neto: 0, duenos: 0 };
         mapaFechas[v.fecha].items += 1;
-        mapaFechas[v.fecha].bruto += v.precio;
-        mapaFechas[v.fecha].maton += v.gananciaMaton;
+        mapaFechas[v.fecha].bruto += Number(v.precio) || 0;
+        mapaFechas[v.fecha].neto += obtenerIngresoNetoVenta(v);
+        mapaFechas[v.fecha].duenos += Number(v.gananciaDueno) || 0;
       });
 
-      const todasFechas = Array.from(new Set([...Object.keys(mapaFechas), ...Object.keys(appState.gastosDiarios)])).sort().reverse();
+      const fechasGastosAnio = gastosDelAnioEntries.map(([f]) => f);
+      const todasFechas = Array.from(new Set([...Object.keys(mapaFechas), ...fechasGastosAnio])).sort().reverse();
       document.getElementById("tabla-resumen-diario").innerHTML = todasFechas.slice(0, 25).map(f => {
-        const m = mapaFechas[f] || { items: 0, bruto: 0, maton: 0 };
+        const m = mapaFechas[f] || { items: 0, bruto: 0, neto: 0, duenos: 0 };
         const g = appState.gastosDiarios[f] || { renta: 0, apoyo: 0, otros: 0 };
-        const gastoNeto = (g.renta - g.apoyo) + g.otros;
-        const utilidadNeta = m.maton - gastoNeto;
+        const gastoNeto = ((Number(g.renta) || 0) - (Number(g.apoyo) || 0)) + (Number(g.otros) || 0);
+        const utilidadNeta = +(m.neto - m.duenos - gastoNeto).toFixed(2);
         return `
           <tr>
-            <td class="py-1.5 font-mono text-zinc-300">${f} (${m.items})</td>
-            <td class="py-1.5 text-right font-mono">$${m.bruto.toFixed(0)}</td>
-            <td class="py-1.5 text-right font-mono text-orange-400">-$${gastoNeto.toFixed(0)}</td>
-            <td class="py-1.5 text-right font-mono font-bold ${utilidadNeta >= 0 ? 'text-emerald-400' : 'text-red-400'}">$${utilidadNeta.toFixed(2)}</td>
+            <td class="py-1.5 font-mono text-zinc-300">${escaparHTML(f)} (${m.items})</td>
+            <td class="py-1.5 text-right font-mono">${formatearMonedaMX(m.bruto)}</td>
+            <td class="py-1.5 text-right font-mono text-orange-400">${gastoNeto > 0 ? `-${formatearMonedaMX(gastoNeto)}` : "$0.00"}</td>
+            <td class="py-1.5 text-right font-mono font-bold ${utilidadNeta >= 0 ? 'text-emerald-400' : 'text-red-400'}">${formatearMonedaMX(utilidadNeta)}</td>
           </tr>
         `;
       }).join("");
 
-      const resumenMes = Array.from({ length: 12 }, (_, i) => ({
-        mesNombre: NOMBRES_MESES[i], items: 0, bruta: 0, clip: 0, neto: 0, gastos: 0, duenos: 0, matonBruto: 0
-      }));
+      // Estado Financiero Mensual Consolidado agrupado estrictamente por YYYY-MM
+      const tituloAnioEl = document.getElementById("dash-titulo-anio");
+      if (tituloAnioEl) {
+        tituloAnioEl.textContent = filtroAnio === "ALL" ? "(Todos los años · YYYY-MM)" : `(${filtroAnio})`;
+      }
 
-      appState.ventas.forEach(v => {
-        if (!v.fecha) return;
-        const mesIdx = parseInt(v.fecha.substring(5, 7), 10) - 1;
-        if (mesIdx >= 0 && mesIdx < 12) {
-          resumenMes[mesIdx].items += 1;
-          resumenMes[mesIdx].bruta += v.precio;
-          resumenMes[mesIdx].clip += v.comClip;
-          resumenMes[mesIdx].neto += v.ingresoNeto;
-          resumenMes[mesIdx].duenos += v.gananciaDueno;
-          resumenMes[mesIdx].matonBruto += v.gananciaMaton;
+      const resumenPorYM = new Map();
+      const crearBucketMes = (ym) => {
+        const [anioStr, mesStr] = ym.split("-");
+        const mesIdx = parseInt(mesStr, 10) - 1;
+        const nombreMes = NOMBRES_MESES[mesIdx] || mesStr;
+        return {
+          ym,
+          etiqueta: filtroAnio === "ALL" ? `${nombreMes} ${anioStr}` : nombreMes,
+          items: 0,
+          bruta: 0,
+          clip: 0,
+          neto: 0,
+          gastos: 0,
+          duenos: 0
+        };
+      };
+
+      if (filtroAnio !== "ALL") {
+        for (let i = 1; i <= 12; i++) {
+          const ym = `${filtroAnio}-${String(i).padStart(2, "0")}`;
+          resumenPorYM.set(ym, crearBucketMes(ym));
         }
+      }
+
+      ventasDelAnio.forEach(v => {
+        const ym = obtenerMesYYYYMM(v.fecha);
+        if (!ym) return;
+        if (!resumenPorYM.has(ym)) resumenPorYM.set(ym, crearBucketMes(ym));
+        const bucket = resumenPorYM.get(ym);
+        bucket.items += 1;
+        bucket.bruta += Number(v.precio) || 0;
+        bucket.clip += Number(v.comClip) || 0;
+        bucket.neto += obtenerIngresoNetoVenta(v);
+        bucket.duenos += Number(v.gananciaDueno) || 0;
       });
 
-      Object.entries(appState.gastosDiarios).forEach(([fecha, g]) => {
-        const mesIdx = parseInt(fecha.substring(5, 7), 10) - 1;
-        if (mesIdx >= 0 && mesIdx < 12) resumenMes[mesIdx].gastos += (g.renta - g.apoyo) + g.otros;
+      gastosDelAnioEntries.forEach(([fecha, g]) => {
+        const ym = obtenerMesYYYYMM(fecha);
+        if (!ym) return;
+        if (!resumenPorYM.has(ym)) resumenPorYM.set(ym, crearBucketMes(ym));
+        const bucket = resumenPorYM.get(ym);
+        bucket.gastos += ((Number(g.renta) || 0) - (Number(g.apoyo) || 0)) + (Number(g.otros) || 0);
       });
 
-      let totItems = 0, totBruta = 0, totClip = 0, totNeto = 0, totGastos = 0, totDuenos = 0, totNetaMR = 0;
-      document.getElementById("tabla-resumen-mensual").innerHTML = resumenMes.map(m => {
-        const gananciaNetaMes = m.matonBruto - m.gastos;
-        totItems += m.items; totBruta += m.bruta; totClip += m.clip; totNeto += m.neto;
-        totGastos += m.gastos; totDuenos += m.duenos; totNetaMR += gananciaNetaMes;
+      const filasMeses = Array.from(resumenPorYM.values());
+      if (filtroAnio === "ALL") {
+        filasMeses.sort((a, b) => b.ym.localeCompare(a.ym));
+      } else {
+        filasMeses.sort((a, b) => a.ym.localeCompare(b.ym));
+      }
+
+      let totItems = 0, totBruta = 0, totClip = 0, totNeto = 0, totGastos = 0, totDuenos = 0;
+      const htmlFilasMeses = filasMeses.map(m => {
+        // Cuadre exacto por mes: Ganancia Neta MR = Ingreso Neto - Liq. Dueños - Gastos Bazar
+        const gananciaNetaMes = +(m.neto - m.duenos - m.gastos).toFixed(2);
+        totItems += m.items;
+        totBruta += m.bruta;
+        totClip += m.clip;
+        totNeto += m.neto;
+        totGastos += m.gastos;
+        totDuenos += m.duenos;
+        const vacio = m.items === 0 && m.gastos === 0;
         return `
-          <tr class="${m.items === 0 ? 'opacity-40' : 'hover:bg-zinc-900/60'}">
-            <td class="p-2 font-bold text-white">${m.mesNombre}</td>
+          <tr class="${vacio ? 'opacity-40' : 'hover:bg-zinc-900/60'}">
+            <td class="p-2 font-bold text-white whitespace-nowrap">${escaparHTML(m.etiqueta)} <span class="text-[10px] font-mono text-zinc-500 ml-1">${escaparHTML(m.ym)}</span></td>
             <td class="p-2 text-right font-mono">${m.items}</td>
-            <td class="p-2 text-right font-mono">$${m.bruta.toFixed(2)}</td>
-            <td class="p-2 text-right font-mono text-red-400">$${m.clip.toFixed(2)}</td>
-            <td class="p-2 text-right font-mono">$${m.neto.toFixed(2)}</td>
-            <td class="p-2 text-right font-mono text-orange-400">$${m.gastos.toFixed(2)}</td>
-            <td class="p-2 text-right font-mono text-sky-400">$${m.duenos.toFixed(2)}</td>
-            <td class="p-2 text-right font-mono font-extrabold text-emerald-400">$${gananciaNetaMes.toFixed(2)}</td>
+            <td class="p-2 text-right font-mono whitespace-nowrap">${formatearMonedaMX(m.bruta)}</td>
+            <td class="p-2 text-right font-mono text-red-400 whitespace-nowrap">${formatearMonedaMX(m.clip)}</td>
+            <td class="p-2 text-right font-mono whitespace-nowrap">${formatearMonedaMX(m.neto)}</td>
+            <td class="p-2 text-right font-mono text-orange-400 whitespace-nowrap">${formatearMonedaMX(m.gastos)}</td>
+            <td class="p-2 text-right font-mono text-sky-400 whitespace-nowrap">${formatearMonedaMX(m.duenos)}</td>
+            <td class="p-2 text-right font-mono font-extrabold whitespace-nowrap ${gananciaNetaMes >= 0 ? 'text-emerald-400' : 'text-red-400'}">${formatearMonedaMX(gananciaNetaMes)}</td>
           </tr>
         `;
-      }).join("") + `
+      }).join("");
+
+      const totNetaMR = +(totNeto - totDuenos - totGastos).toFixed(2);
+      const etiquetaTotal = filtroAnio === "ALL" ? "TOTAL HISTÓRICO" : `TOTAL ${filtroAnio}`;
+
+      document.getElementById("tabla-resumen-mensual").innerHTML =
+        (htmlFilasMeses || `<tr><td colspan="8" class="p-6 text-center text-zinc-500">Sin movimientos registrados.</td></tr>`) + `
         <tr class="bg-zinc-900 font-black text-white border-t-2 border-amber-500">
-          <td class="p-2.5 text-amber-400">TOTAL</td>
+          <td class="p-2.5 text-amber-400 whitespace-nowrap">${escaparHTML(etiquetaTotal)}</td>
           <td class="p-2.5 text-right font-mono">${totItems}</td>
-          <td class="p-2.5 text-right font-mono">$${totBruta.toFixed(2)}</td>
-          <td class="p-2.5 text-right font-mono text-red-400">$${totClip.toFixed(2)}</td>
-          <td class="p-2.5 text-right font-mono">$${totNeto.toFixed(2)}</td>
-          <td class="p-2.5 text-right font-mono text-orange-400">$${totGastos.toFixed(2)}</td>
-          <td class="p-2.5 text-right font-mono text-sky-400">$${totDuenos.toFixed(2)}</td>
-          <td class="p-2.5 text-right font-mono text-emerald-400">$${totNetaMR.toFixed(2)}</td>
+          <td class="p-2.5 text-right font-mono whitespace-nowrap">${formatearMonedaMX(totBruta)}</td>
+          <td class="p-2.5 text-right font-mono text-red-400 whitespace-nowrap">${formatearMonedaMX(totClip)}</td>
+          <td class="p-2.5 text-right font-mono whitespace-nowrap">${formatearMonedaMX(totNeto)}</td>
+          <td class="p-2.5 text-right font-mono text-orange-400 whitespace-nowrap">${formatearMonedaMX(totGastos)}</td>
+          <td class="p-2.5 text-right font-mono text-sky-400 whitespace-nowrap">${formatearMonedaMX(totDuenos)}</td>
+          <td class="p-2.5 text-right font-mono whitespace-nowrap ${totNetaMR >= 0 ? 'text-emerald-400' : 'text-red-400'}">${formatearMonedaMX(totNetaMR)}</td>
         </tr>
       `;
     }
