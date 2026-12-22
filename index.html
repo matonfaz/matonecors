@@ -2,7 +2,7 @@
 <html lang="es" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Matón Recors — POS & Control Financiero</title>
   
   <!-- FAVICON: Logotipo en la pestaña del navegador y celular -->
@@ -55,32 +55,41 @@
         <img src="logo.png" alt="Matón Recors Logo" class="w-10 h-10 rounded-full object-cover border border-amber-500/50 shadow" />
         <div>
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none text-white">MATÓN RECORS</h1>
-          <p id="status-indicator" class="text-[11px] text-zinc-400 font-medium mt-0.5">Sin archivo cargado • Esperando .xlsx</p>
+          <p id="status-indicator" class="text-[11px] text-zinc-400 font-medium mt-0.5">Sin archivo cargado • Esperando .xlsx o .csv</p>
         </div>
       </div>
 
       <!-- Botones de Control y Sincronización Rápida -->
-      <div class="flex items-center gap-1.5 sm:gap-2">
-        <label class="cursor-pointer bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-bold px-3 py-2 rounded-lg border border-zinc-700 transition flex items-center gap-1.5">
-          <span>📂 Cargar Excel</span>
-          <input type="file" id="excel-upload" accept=".xlsx,.xls" class="hidden" />
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button id="btn-sincronizar-master" onclick="sincronizarConMaster()" class="bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold px-2.5 py-2 rounded-lg shadow transition flex items-center gap-1.5 whitespace-nowrap" title="Sincronizar ventas en vivo con Google Sheets Master">
+          <span id="sync-btn-label">☁️ Sincronizar con Master</span>
+          <span id="badge-cola-pendientes" class="hidden bg-black/80 text-amber-300 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+
+        <button onclick="abrirConfigMaster()" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold px-2.5 py-2 rounded-lg border border-zinc-700 transition" title="Configurar URL y Token del Master (Apps Script)">
+          ⚙️
+        </button>
+
+        <label class="cursor-pointer bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-bold px-2.5 sm:px-3 py-2 rounded-lg border border-zinc-700 transition flex items-center gap-1.5 whitespace-nowrap" title="Cargar archivo .xlsx, .xls o .csv">
+          <span>📂 Excel / CSV</span>
+          <input type="file" id="excel-upload" accept=".xlsx,.xls,.csv" class="hidden" />
         </label>
         
         <!-- Copiar ventas de hoy al portapapeles -->
-        <button onclick="copiarVentasNuevasPortapapeles()" class="bg-emerald-600 hover:bg-emerald-500 text-black text-xs font-extrabold px-2.5 py-2 rounded-lg shadow transition flex items-center gap-1" title="Copiar filas para Google Sheets">
+        <button onclick="copiarVentasNuevasPortapapeles()" class="bg-emerald-600 hover:bg-emerald-500 text-black text-xs font-extrabold px-2.5 py-2 rounded-lg shadow transition flex items-center gap-1 whitespace-nowrap" title="Copiar filas para Google Sheets">
           <span>📋 Copiar Hoy</span>
         </button>
 
         <!-- Descargar Excel solo con las ventas de hoy -->
-        <button onclick="descargarExcelVentasHoy()" class="bg-sky-600 hover:bg-sky-500 text-black text-xs font-extrabold px-2.5 py-2 rounded-lg shadow transition flex items-center gap-1" title="Descargar .xlsx de la jornada">
+        <button onclick="descargarExcelVentasHoy()" class="bg-sky-600 hover:bg-sky-500 text-black text-xs font-extrabold px-2.5 py-2 rounded-lg shadow transition flex items-center gap-1 whitespace-nowrap" title="Descargar .xlsx de la jornada">
           <span>📥 Descargar Hoy</span>
         </button>
 
-        <button onclick="exportarExcelActualizado()" title="Respaldo completo" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold px-2 py-2 rounded-lg border border-zinc-700 transition">
+        <button onclick="exportarExcelActualizado()" title="Respaldo completo" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold px-2.5 py-2 rounded-lg border border-zinc-700 transition whitespace-nowrap">
           💾 .XLSX
         </button>
 
-        <button onclick="limpiarMemoriaLocal()" title="Borrar caché" class="bg-zinc-900 hover:bg-red-950 text-zinc-400 hover:text-red-400 text-xs py-2 rounded-lg border border-zinc-800 transition">
+        <button onclick="limpiarMemoriaLocal()" title="Borrar caché" class="bg-zinc-900 hover:bg-red-950 text-zinc-400 hover:text-red-400 text-xs px-2.5 py-2 rounded-lg border border-zinc-800 transition">
           🗑️
         </button>
       </div>
@@ -121,17 +130,17 @@
             <h2 class="text-base font-extrabold text-amber-400 flex items-center gap-2">
               <span>⚡ Nueva Venta</span>
             </h2>
-            <span id="pos-next-id" class="text-xs bg-zinc-800 text-zinc-300 px-2.5 py-1 rounded font-mono">ID #1</span>
+            <span id="pos-next-id" class="text-xs bg-zinc-800 text-amber-300 px-2.5 py-1 rounded font-mono">MR_CD_001</span>
           </div>
 
           <form id="pos-form" onsubmit="registrarVenta(event)" class="space-y-3.5">
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-2 gap-3 items-end">
               <div>
-                <label class="block text-xs font-bold text-zinc-400 mb-1">Fecha</label>
+                <label class="block text-xs font-bold text-zinc-400 mb-1 whitespace-nowrap">Fecha</label>
                 <input type="date" id="pos-fecha" required class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-zinc-400 mb-1">Lugar / Canal</label>
+                <label class="block text-xs font-bold text-zinc-400 mb-1 whitespace-nowrap">Lugar / Canal</label>
                 <select id="pos-lugar" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none">
                   <option value="El Chorro">El Chorro (Viernes)</option>
                   <option value="La Pulga">La Pulga (Metapatio)</option>
@@ -149,10 +158,10 @@
               <div id="pos-sugerencias" class="hidden mt-1 max-h-40 overflow-y-auto bg-zinc-900 border border-zinc-700 rounded-lg divide-y divide-zinc-800 text-xs"></div>
             </div>
 
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-3 gap-3 items-end">
               <div>
-                <label class="block text-xs font-bold text-zinc-400 mb-1">Formato</label>
-                <select id="pos-formato" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-white font-semibold focus:border-amber-500 focus:outline-none">
+                <label class="block text-xs font-bold text-zinc-400 mb-1 whitespace-nowrap">Formato</label>
+                <select id="pos-formato" onchange="actualizarPreviewIdPOS()" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-white font-semibold focus:border-amber-500 focus:outline-none">
                   <option value="CD">CD</option>
                   <option value="LP">LP (Vinilo)</option>
                   <option value="Tape">Tape (Cassette)</option>
@@ -163,11 +172,12 @@
                 </select>
               </div>
               <div class="col-span-2">
-                <label class="block text-xs font-bold text-zinc-400 mb-1">Dueño / Consignador</label>
+                <label class="block text-xs font-bold text-zinc-400 mb-1 whitespace-nowrap">Dueño / Consignador</label>
                 <select id="pos-dueno" onchange="recalcularPreviewPOS()" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-white font-semibold focus:border-amber-500 focus:outline-none">
                   <option value="MR">MR — Matón Recors (100% MR)</option>
                   <option value="P">P — Pollo (100% Dueño)</option>
                   <option value="PM">PM — Pollo y Matón (50/50)</option>
+                  <option value="LM">LM — LM (70/30)</option>
                   <option value="Nat">Nat — Nat (100% Dueño)</option>
                   <option value="JJ">JJ — Julián Juárez (70/30)</option>
                   <option value="Z">Z — Zero Records (Costo Base)</option>
@@ -191,13 +201,13 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-zinc-400 mb-1">Precio Venta ($)</label>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 items-end">
+              <div class="order-1">
+                <label class="block text-xs font-bold text-zinc-400 mb-1 whitespace-nowrap">Precio Venta ($)</label>
                 <input type="number" step="0.01" id="pos-precio" required oninput="recalcularPreviewPOS()" placeholder="250" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-base font-extrabold text-emerald-400 focus:border-amber-500 focus:outline-none" />
               </div>
-              <div>
-                <label class="block text-xs font-bold text-zinc-400 mb-1">Método Pago</label>
+              <div class="order-3 sm:order-2 col-span-2 sm:col-span-1">
+                <label class="block text-xs font-bold text-zinc-400 mb-1 whitespace-nowrap">Método Pago</label>
                 <select id="pos-metodo" onchange="recalcularPreviewPOS()" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-white font-bold focus:border-amber-500 focus:outline-none">
                   <option value="efe">💵 Efectivo (efe)</option>
                   <option value="clip">💳 Terminal CLIP</option>
@@ -206,8 +216,8 @@
                   <option value="Cortesía">🎁 Cortesía</option>
                 </select>
               </div>
-              <div>
-                <label class="block text-xs font-bold text-zinc-400 mb-1">Envío ($)</label>
+              <div class="order-2 sm:order-3">
+                <label class="block text-xs font-bold text-zinc-400 mb-1 whitespace-nowrap">Envío ($)</label>
                 <input type="number" step="0.01" id="pos-envio" value="0" oninput="recalcularPreviewPOS()" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none" />
               </div>
             </div>
@@ -250,16 +260,48 @@
         </div>
 
         <!-- Tabla de Ventas Recientes -->
-        <div class="lg:col-span-7 bg-card border border-borderdark rounded-xl p-4 shadow-lg flex flex-col">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3 mb-3">
+        <div class="lg:col-span-7 bg-card border border-borderdark rounded-xl p-4 shadow-lg flex flex-col min-w-0">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-zinc-800 pb-3 mb-3">
             <div>
               <h2 class="text-base font-extrabold text-white">Últimas Ventas Registradas</h2>
-              <p class="text-xs text-zinc-400">Filtra o verifica tus capturas en vivo</p>
+              <p class="text-xs text-zinc-400">Filtra por consignatario o texto y consulta el total al instante</p>
             </div>
-            <div class="flex items-center gap-2">
-              <input type="text" id="filtro-ventas-texto" oninput="renderizarTablaVentasPOS()" placeholder="Buscar artista, título o dueño..." class="bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white focus:border-amber-500 focus:outline-none" />
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+              <select id="filtro-ventas-consignatario" onchange="renderizarTablaVentasPOS()" aria-label="Filtrar por consignatario" class="w-full sm:w-48 bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-bold focus:border-amber-500 focus:outline-none">
+                <option value="ALL">Todos los consignatarios</option>
+              </select>
+              <div class="flex items-center gap-1.5 w-full sm:w-auto">
+                <input type="text" id="filtro-ventas-texto" oninput="renderizarTablaVentasPOS()" placeholder="Buscar artista, título o ID..." class="flex-1 sm:w-44 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white focus:border-amber-500 focus:outline-none min-w-0" />
+                <button type="button" id="btn-limpiar-filtro-pos" onclick="limpiarFiltrosVentasPOS()" class="hidden shrink-0 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold px-2.5 py-1.5 rounded-lg border border-zinc-700 transition" title="Limpiar filtros">
+                  ✕
+                </button>
+              </div>
             </div>
           </div>
+
+          <!-- Resumen / Total Calculado en Vivo -->
+          <div id="resumen-ventas-pos" class="mb-3 bg-zinc-950/80 border border-zinc-800 rounded-lg p-2.5 text-xs space-y-2">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div class="bg-zinc-900/70 rounded-md px-2.5 py-1.5 min-w-0">
+                <p class="text-[10px] uppercase font-bold text-zinc-400 truncate">Ventas filtradas</p>
+                <p id="pos-total-count" class="font-mono font-extrabold text-white text-sm">0</p>
+              </div>
+              <div class="bg-zinc-900/70 rounded-md px-2.5 py-1.5 min-w-0">
+                <p class="text-[10px] uppercase font-bold text-zinc-400 truncate">Total Bruto</p>
+                <p id="pos-total-bruto" class="font-mono font-extrabold text-amber-400 text-sm truncate">$0.00</p>
+              </div>
+              <div class="bg-zinc-900/70 rounded-md px-2.5 py-1.5 min-w-0">
+                <p class="text-[10px] uppercase font-bold text-zinc-400 truncate">Total Dueño</p>
+                <p id="pos-total-dueno" class="font-mono font-extrabold text-sky-400 text-sm truncate">$0.00</p>
+              </div>
+              <div class="bg-zinc-900/70 rounded-md px-2.5 py-1.5 min-w-0">
+                <p class="text-[10px] uppercase font-bold text-zinc-400 truncate">Total Matón</p>
+                <p id="pos-total-maton" class="font-mono font-extrabold text-emerald-400 text-sm truncate">$0.00</p>
+              </div>
+            </div>
+            <div id="pos-desglose-consignatarios" class="hidden pt-2 border-t border-zinc-800/80 flex flex-wrap items-center gap-1.5"></div>
+          </div>
+          <p id="pos-filtro-nota" class="hidden text-[11px] text-amber-300/90 mb-2"></p>
 
           <div class="overflow-x-auto flex-1 max-h-[540px]">
             <table class="w-full text-left border-collapse text-xs">
@@ -277,6 +319,7 @@
                 </tr>
               </thead>
               <tbody id="tabla-ventas-pos" class="divide-y divide-zinc-800/80"></tbody>
+              <tfoot id="tabla-ventas-pos-footer" class="bg-zinc-900/95 border-t-2 border-amber-500/70 sticky bottom-0 text-xs"></tfoot>
             </table>
           </div>
         </div>
@@ -337,17 +380,17 @@
               <label class="block text-zinc-400 font-bold mb-1">Fecha de Jornada</label>
               <input type="date" id="gasto-fecha" required class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-white" />
             </div>
-            <div class="grid grid-cols-3 gap-2">
+            <div class="grid grid-cols-3 gap-2 items-end">
               <div>
-                <label class="block text-zinc-400 font-bold mb-1">Renta ($)</label>
+                <label class="block text-zinc-400 font-bold mb-1 whitespace-nowrap">Renta ($)</label>
                 <input type="number" step="0.01" id="gasto-renta" value="160" required class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-2 text-white font-bold" />
               </div>
               <div>
-                <label class="block text-zinc-400 font-bold mb-1">Apoyo ($)</label>
+                <label class="block text-zinc-400 font-bold mb-1 whitespace-nowrap">Apoyo ($)</label>
                 <input type="number" step="0.01" id="gasto-apoyo" value="0" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-2 text-white" />
               </div>
               <div>
-                <label class="block text-zinc-400 font-bold mb-1">Otros ($)</label>
+                <label class="block text-zinc-400 font-bold mb-1 whitespace-nowrap">Otros ($)</label>
                 <input type="number" step="0.01" id="gasto-otros" value="0" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-2 text-white" />
               </div>
             </div>
@@ -412,6 +455,7 @@
             <option value="Z">Z — Zero Records (Costo Base)</option>
             <option value="P">P — Pollo (100%)</option>
             <option value="PM">PM — Pollo y Matón (50%)</option>
+            <option value="LM">LM — LM (70%)</option>
             <option value="Nat">Nat — Nat (100%)</option>
             <option value="IH">IH — Iván Hurtado (70%)</option>
             <option value="DO">DO — Der Onkel (70%)</option>
@@ -569,13 +613,57 @@
 
   </main>
 
+  <!-- MODAL DE CONFIGURACIÓN: GOOGLE SHEETS MASTER (APPS SCRIPT) -->
+  <div id="modal-config-master" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-card border border-borderdark rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-2.5">
+        <h3 class="text-sm font-extrabold text-amber-400">☁️ Conexión Google Sheets Master</h3>
+        <button type="button" onclick="cerrarConfigMaster()" class="text-zinc-400 hover:text-white text-sm font-bold px-2 py-0.5">✕</button>
+      </div>
+      <p class="text-xs text-zinc-400 leading-relaxed">
+        Pega la URL de tu Web App de Google Apps Script (<code class="text-amber-300">.../exec</code>) y el token configurado en <code class="text-amber-300">Code.gs</code>. También puedes dejarlos fijos en <code class="text-zinc-300">MASTER_API_CONFIG</code> dentro de <code class="text-zinc-300">index.html</code>.
+      </p>
+      <form onsubmit="guardarConfigMaster(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-zinc-300 font-bold mb-1">URL de la Web App (Apps Script)</label>
+          <input type="url" id="cfg-master-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:border-amber-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-zinc-300 font-bold mb-1">Token de Seguridad</label>
+          <input type="password" id="cfg-master-token" placeholder="Mismo API_TOKEN de Code.gs" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:border-amber-500 focus:outline-none" />
+        </div>
+        <div id="cfg-cola-info" class="bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-[11px] text-zinc-400 flex items-center justify-between gap-2">
+          <span id="cfg-cola-texto">Cola offline: 0 ventas pendientes</span>
+          <button type="button" id="btn-reintentar-cola-modal" onclick="reintentarColaManual()" class="hidden bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/50 font-bold px-2 py-1 rounded">
+            ↻ Reintentar
+          </button>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="cerrarConfigMaster()" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold px-3 py-2 rounded-lg">Cancelar</button>
+          <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-4 py-2 rounded-lg">Guardar y Conectar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- SCRIPT PRINCIPAL -->
   <script>
+    // =========================================================================
+    // CONFIGURACIÓN DE CONEXIÓN A GOOGLE SHEETS MASTER (Google Apps Script)
+    // Pega aquí la URL de tu Web App (termina en /exec) y tu token de Code.gs,
+    // o configúralos desde el botón ⚙️ en la barra superior.
+    // =========================================================================
+    const MASTER_API_CONFIG = {
+      webAppUrl: "https://script.google.com/macros/s/AKfycbxXnEPmGYKZlXMmUKCZOEd8R9G-W9vtNh20b2spc2U45EsLedegLt6LZjo9ikk1PH7TKA/exec",
+      apiToken: "" // Configúralo localmente desde el botón ⚙️ (se guarda solo en tu navegador)
+    };
+
     const TASA_CLIP = 0.0406;
     const ESQUEMA_DUENOS = {
       "MR":    { nombre: "Matón Recors",             comisionDueno: 0.00 },
       "P":     { nombre: "Pollo",                    comisionDueno: 1.00 },
       "PM":    { nombre: "Pollo y Matón (50% / 50%)",comisionDueno: 0.50 },
+      "LM":    { nombre: "LM",                       comisionDueno: 0.70 },
       "Nat":   { nombre: "Nat",                      comisionDueno: 1.00 },
       "RO":    { nombre: "Roti",                     comisionDueno: 1.00 },
       "JJ":    { nombre: "Julián Juárez",            comisionDueno: 0.70 },
@@ -585,6 +673,136 @@
       "TC":    { nombre: "Tony Caro",                comisionDueno: 0.70 },
       "Z":     { nombre: "Zero Records",             comisionDueno: 0.00, especialZero: true }
     };
+
+    const OPCIONES_CONSIGNATARIO_FILTRO = [
+      { value: "MR",    label: "Propios (MR — Matón Recors)", aliases: ["mr", "propio", "propios", "maton", "maton recors"] },
+      { value: "P",     label: "Pollo (P)",                   aliases: ["p", "pollo"] },
+      { value: "PM",    label: "PM — Pollo y Matón",          aliases: ["pm", "pollo y maton"] },
+      { value: "LM",    label: "LM",                          aliases: ["lm"] },
+      { value: "JJ",    label: "JJ — Julián Juárez",          aliases: ["jj", "julian juarez"] },
+      { value: "IH",    label: "IH — Iván Hurtado",           aliases: ["ih", "ivan hurtado"] },
+      { value: "DO",    label: "DO — Der Onkel",              aliases: ["do", "der onkel"] },
+      { value: "TC",    label: "TC — Tony Caro",              aliases: ["tc", "tony caro"] },
+      { value: "Wario", label: "Wario — Gerardo Wario",       aliases: ["wario", "gerardo wario"] },
+      { value: "RO",    label: "RO — Roti",                   aliases: ["ro", "roti"] },
+      { value: "Nat",   label: "Nat",                         aliases: ["nat"] },
+      { value: "Z",     label: "Z — Zero Records",            aliases: ["z", "zero", "zero records"] }
+    ];
+
+    const FILTER_STORAGE_KEY = "MATON_RECORS_FILTRO_CONSIGNATARIO_V1";
+    const MASTER_CONFIG_STORAGE_KEY = "MATON_RECORS_MASTER_CONFIG_V1";
+    const SYNC_QUEUE_STORAGE_KEY = "MATON_RECORS_SYNC_QUEUE_V1";
+
+    function escaparHTML(texto) {
+      return String(texto ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatearMonedaMX(monto) {
+      const n = Number(monto) || 0;
+      const signo = n < 0 ? "-" : "";
+      return `${signo}$${Math.abs(n).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function normalizarTextoConsignatario(texto) {
+      return String(texto || "")
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function resolverClaveConsignatario(duenoVenta) {
+      const raw = String(duenoVenta || "").trim();
+      const norm = normalizarTextoConsignatario(raw);
+      if (!norm) return "";
+      const opcion = OPCIONES_CONSIGNATARIO_FILTRO.find(o => o.aliases.includes(norm));
+      return opcion ? opcion.value : raw;
+    }
+
+    function coincideConsignatario(duenoVenta, filtroSeleccionado) {
+      if (!filtroSeleccionado || filtroSeleccionado === "ALL") return true;
+      const normVenta = normalizarTextoConsignatario(duenoVenta);
+      const opcion = OPCIONES_CONSIGNATARIO_FILTRO.find(o => o.value === filtroSeleccionado);
+      if (opcion) return opcion.aliases.includes(normVenta);
+      return normVenta === normalizarTextoConsignatario(filtroSeleccionado);
+    }
+
+    function sanitizarSegmentoId(valor, fallback) {
+      const limpio = String(valor || "")
+        .trim()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/"/g, "IN")
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, "");
+      return limpio || fallback;
+    }
+
+    function generarProximoIdVenta(dueno, formato) {
+      const prefijoDueno = sanitizarSegmentoId(dueno, "MR");
+      const prefijoFormato = sanitizarSegmentoId(formato, "ITEM");
+      const prefijo = `${prefijoDueno}_${prefijoFormato}`;
+      const regex = new RegExp(`^${prefijo}_(\\d+)$`, "i");
+
+      let maxConsecutivo = 0;
+      const revisar = (idVal) => {
+        const match = String(idVal || "").trim().match(regex);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (!isNaN(num) && num > maxConsecutivo) maxConsecutivo = num;
+        }
+      };
+
+      appState.ventas.forEach(v => revisar(v.id));
+      syncQueue.forEach(item => revisar(item && item.venta ? item.venta.id : ""));
+
+      return `${prefijo}_${String(maxConsecutivo + 1).padStart(3, "0")}`;
+    }
+
+    function formatearIdDisplay(id) {
+      const texto = String(id ?? "").trim();
+      if (!texto) return "—";
+      return /^\d+$/.test(texto) ? `#${texto}` : texto;
+    }
+
+    function extraerNumeroOrdenId(id) {
+      const texto = String(id ?? "").trim();
+      if (/^\d+$/.test(texto)) return parseInt(texto, 10);
+      const match = texto.match(/(\d+)$/);
+      return match ? parseInt(match[1], 10) : 0;
+    }
+
+    function compararVentasDesc(a, b) {
+      const fechaA = String(a.fecha || "");
+      const fechaB = String(b.fecha || "");
+      if (fechaA !== fechaB) return fechaB.localeCompare(fechaA);
+      const numA = extraerNumeroOrdenId(a.id);
+      const numB = extraerNumeroOrdenId(b.id);
+      if (numA !== numB) return numB - numA;
+      return String(b.id || "").localeCompare(String(a.id || ""));
+    }
+
+    function actualizarPreviewIdPOS() {
+      const el = document.getElementById("pos-next-id");
+      if (!el) return;
+      const dueno = document.getElementById("pos-dueno")?.value || "MR";
+      const formato = document.getElementById("pos-formato")?.value || "CD";
+      el.textContent = generarProximoIdVenta(dueno, formato);
+    }
+
+    function obtenerFechaLocalISO(fecha = new Date()) {
+      const d = fecha instanceof Date ? fecha : new Date(fecha);
+      if (isNaN(d.getTime())) return "";
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
 
     const NOMBRES_MESES = [
       "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -601,14 +819,26 @@
       ultimaActualizacion: null
     };
 
+    let syncQueue = [];
+    let syncEnCurso = false;
+    let ultimoEstadoSync = "";
+
     window.addEventListener("DOMContentLoaded", () => {
-      const hoy = new Date().toISOString().split("T")[0];
+      const hoy = obtenerFechaLocalISO();
       document.getElementById("pos-fecha").value = hoy;
       document.getElementById("gasto-fecha").value = hoy;
 
       cargarDesdeLocalStorage();
+      cargarColaPendiente();
       recalcularPreviewPOS();
       refrescarTodaLaUI();
+
+      // Reintentar automáticamente la cola offline al recuperar conexión
+      window.addEventListener("online", () => {
+        if (syncQueue.length > 0 && tieneConfigMaster()) {
+          procesarColaPendiente({ silencioso: true });
+        }
+      });
     });
 
     function guardarEnLocalStorage() {
@@ -630,49 +860,422 @@
     }
 
     function limpiarMemoriaLocal() {
-      if (!confirm("¿Borrar caché del navegador? Asegúrate de haber guardado tus ventas nuevas.")) return;
+      const avisoCola = syncQueue.length > 0
+        ? `\n\n⚠️ Tienes ${syncQueue.length} venta(s) pendiente(s) en cola sin enviar al Master.`
+        : "";
+      if (!confirm(`¿Borrar caché del navegador? Asegúrate de haber guardado tus ventas nuevas.${avisoCola}`)) return;
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(FILTER_STORAGE_KEY);
+      localStorage.removeItem(SYNC_QUEUE_STORAGE_KEY);
       location.reload();
     }
 
     function actualizarIndicadorEstado() {
       const el = document.getElementById("status-indicator");
+      if (!el) return;
       const totalVentas = appState.ventas.length;
       const totalCDs = appState.catalogoCDs.length;
+      const colaBadge = syncQueue.length > 0
+        ? ` • <span class="text-amber-400 font-bold">⏳ ${syncQueue.length} en cola</span>`
+        : "";
+      const syncNota = ultimoEstadoSync ? ` • ${escaparHTML(ultimoEstadoSync)}` : "";
+
       if (totalVentas > 0 || totalCDs > 0) {
-        el.innerHTML = `<span class="text-emerald-400 font-bold">● Memoria Activa:</span> ${totalVentas} ventas • ${totalCDs} CDs`;
+        el.innerHTML = `<span class="text-emerald-400 font-bold">● Memoria Activa:</span> ${totalVentas} ventas • ${totalCDs} CDs${colaBadge}${syncNota}`;
       } else {
-        el.textContent = "Sin datos cargados • Sube tu archivo .xlsx maestro";
+        el.innerHTML = `Sin datos cargados • Sube .xlsx/.csv o sincroniza Master${colaBadge}${syncNota}`;
       }
     }
 
-    // Lector de Excel
+    /* =========================================================================
+     * INTEGRACIÓN BIDIRECCIONAL CON GOOGLE SHEETS MASTER + COLA OFFLINE
+     * ========================================================================= */
+
+    function obtenerConfigMaster() {
+      let guardada = {};
+      try {
+        const raw = localStorage.getItem(MASTER_CONFIG_STORAGE_KEY);
+        if (raw) guardada = JSON.parse(raw) || {};
+      } catch (e) {
+        guardada = {};
+      }
+      return {
+        webAppUrl: String(guardada.webAppUrl || MASTER_API_CONFIG.webAppUrl || "").trim(),
+        apiToken: String(guardada.apiToken || MASTER_API_CONFIG.apiToken || "").trim()
+      };
+    }
+
+    function tieneConfigMaster() {
+      const cfg = obtenerConfigMaster();
+      return Boolean(cfg.webAppUrl && cfg.apiToken);
+    }
+
+    function abrirConfigMaster() {
+      const cfg = obtenerConfigMaster();
+      document.getElementById("cfg-master-url").value = cfg.webAppUrl;
+      document.getElementById("cfg-master-token").value = cfg.apiToken;
+      actualizarInfoColaModal();
+      document.getElementById("modal-config-master").classList.remove("hidden");
+    }
+
+    function cerrarConfigMaster() {
+      document.getElementById("modal-config-master").classList.add("hidden");
+    }
+
+    function actualizarInfoColaModal() {
+      const txt = document.getElementById("cfg-cola-texto");
+      const btn = document.getElementById("btn-reintentar-cola-modal");
+      if (!txt || !btn) return;
+      txt.textContent = `Cola offline: ${syncQueue.length} ${syncQueue.length === 1 ? "venta pendiente" : "ventas pendientes"}`;
+      btn.classList.toggle("hidden", syncQueue.length === 0);
+    }
+
+    function guardarConfigMaster(e) {
+      e.preventDefault();
+      const webAppUrl = (document.getElementById("cfg-master-url").value || "").trim();
+      const apiToken = (document.getElementById("cfg-master-token").value || "").trim();
+
+      if (!webAppUrl || !apiToken) {
+        localStorage.removeItem(MASTER_CONFIG_STORAGE_KEY);
+        cerrarConfigMaster();
+        return;
+      }
+
+      localStorage.setItem(MASTER_CONFIG_STORAGE_KEY, JSON.stringify({ webAppUrl, apiToken }));
+      cerrarConfigMaster();
+      sincronizarConMaster();
+    }
+
+    function cargarColaPendiente() {
+      try {
+        const raw = localStorage.getItem(SYNC_QUEUE_STORAGE_KEY);
+        syncQueue = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(syncQueue)) syncQueue = [];
+      } catch (e) {
+        syncQueue = [];
+      }
+      actualizarBadgeCola();
+    }
+
+    function guardarColaPendiente() {
+      try {
+        localStorage.setItem(SYNC_QUEUE_STORAGE_KEY, JSON.stringify(syncQueue));
+      } catch (e) {
+        console.error("Error al guardar cola offline:", e);
+      }
+      actualizarBadgeCola();
+      actualizarInfoColaModal();
+      actualizarIndicadorEstado();
+    }
+
+    function actualizarBadgeCola() {
+      const badge = document.getElementById("badge-cola-pendientes");
+      if (!badge) return;
+      if (syncQueue.length > 0) {
+        badge.textContent = String(syncQueue.length);
+        badge.classList.remove("hidden");
+      } else {
+        badge.textContent = "0";
+        badge.classList.add("hidden");
+      }
+    }
+
+    function esVentaEnCola(idVenta) {
+      const target = String(idVenta || "").trim();
+      return syncQueue.some(item => item && item.venta && String(item.venta.id) === target);
+    }
+
+    function generarClientTxId() {
+      return `tx_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function encolarVentaPendiente(venta, clientTxId) {
+      const idStr = String(venta.id || "").trim();
+      const txId = String(clientTxId || venta.client_tx_id || generarClientTxId()).trim();
+      const idx = syncQueue.findIndex(item => item && item.venta && (
+        String(item.venta.id) === idStr ||
+        (item.client_tx_id && String(item.client_tx_id) === txId)
+      ));
+      const registro = {
+        client_tx_id: txId,
+        enqueuedAt: new Date().toISOString(),
+        attempts: idx >= 0 ? (syncQueue[idx].attempts || 0) + 1 : 1,
+        venta: { ...venta, id: idStr, client_tx_id: txId }
+      };
+      if (idx >= 0) syncQueue[idx] = registro;
+      else syncQueue.push(registro);
+      guardarColaPendiente();
+      renderizarTablaVentasPOS();
+    }
+
+    async function enviarVentaAMaster(venta, { fromQueue = false, clientTxId = "" } = {}) {
+      const cfg = obtenerConfigMaster();
+      if (!cfg.webAppUrl || !cfg.apiToken) {
+        return { ok: false, unconfigured: true };
+      }
+
+      const txId = String(clientTxId || venta.client_tx_id || generarClientTxId()).trim();
+      // En envío inicial en línea enviamos id vacío para que Code.gs genere el consecutivo autoritativo;
+      // en reintento de cola enviamos el id asignado + client_tx_id para que Code.gs lo respete y evite duplicados.
+      const ventaPayload = {
+        ...venta,
+        id: fromQueue ? String(venta.id || "") : "",
+        client_tx_id: txId
+      };
+
+      const resp = await fetch(cfg.webAppUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          token: cfg.apiToken,
+          action: "addVenta",
+          fromQueue: Boolean(fromQueue),
+          client_tx_id: txId,
+          venta: ventaPayload
+        }),
+        redirect: "follow"
+      });
+
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+
+      const data = await resp.json();
+      if (!data || !data.ok) {
+        throw new Error((data && data.error) || "Respuesta inválida del Master");
+      }
+
+      // Reconciliar la venta local con el ID autoritativo y valores devueltos por el Master
+      const idFinalMaster = String(data.id || (data.venta && data.venta.id) || venta.id).trim();
+      const idxLocal = appState.ventas.findIndex(v =>
+        String(v.id) === String(venta.id) ||
+        (v.client_tx_id && String(v.client_tx_id) === txId)
+      );
+      if (idxLocal >= 0) {
+        const previa = appState.ventas[idxLocal];
+        const delMaster = data.venta || {};
+        appState.ventas[idxLocal] = {
+          ...previa,
+          ...delMaster,
+          id: idFinalMaster,
+          // Si el Master devolvió celdas vacías en calculadas (sin fórmula), conservar cálculo local
+          comClip: delMaster.comClip || previa.comClip,
+          ingresoNeto: delMaster.ingresoNeto || previa.ingresoNeto,
+          comDuenoPct: delMaster.comDuenoPct || previa.comDuenoPct,
+          gananciaDueno: delMaster.gananciaDueno || previa.gananciaDueno,
+          gananciaMaton: delMaster.gananciaMaton || previa.gananciaMaton
+        };
+        guardarEnLocalStorage();
+      }
+
+      return data;
+    }
+
+    async function procesarColaPendiente({ silencioso = false } = {}) {
+      if (!tieneConfigMaster() || syncQueue.length === 0) {
+        return { enviadas: 0, duplicadas: 0, restantes: syncQueue.length };
+      }
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return { enviadas: 0, duplicadas: 0, restantes: syncQueue.length };
+      }
+
+      let enviadas = 0;
+      let duplicadas = 0;
+      const pendientesNuevos = [];
+
+      for (let i = 0; i < syncQueue.length; i++) {
+        const item = syncQueue[i];
+        if (!item || !item.venta) continue;
+        try {
+          const res = await enviarVentaAMaster(item.venta, {
+            fromQueue: true,
+            clientTxId: item.client_tx_id || item.venta.client_tx_id || ""
+          });
+          if (res && res.duplicate) duplicadas += 1;
+          else enviadas += 1;
+        } catch (err) {
+          console.warn("Reintento de cola fallido para", item.venta.id, err);
+          pendientesNuevos.push({
+            ...item,
+            attempts: (item.attempts || 0) + 1,
+            lastError: err && err.message ? err.message : String(err)
+          });
+        }
+      }
+
+      syncQueue = pendientesNuevos;
+      guardarColaPendiente();
+      if (enviadas > 0 || duplicadas > 0) {
+        ultimoEstadoSync = enviadas > 0 ? `Cola enviada (${enviadas})` : `Cola reconciliada`;
+        refrescarTodaLaUI();
+      } else if (!silencioso && syncQueue.length > 0) {
+        alert(`No se pudieron enviar ${syncQueue.length} venta(s) en cola. Permanecen guardadas en localStorage para reintentar luego.`);
+      }
+
+      return { enviadas, duplicadas, restantes: syncQueue.length };
+    }
+
+    async function reintentarColaManual() {
+      await procesarColaPendiente({ silencioso: false });
+      actualizarInfoColaModal();
+    }
+
+    async function sincronizarConMaster() {
+      if (syncEnCurso) return;
+      if (!tieneConfigMaster()) {
+        abrirConfigMaster();
+        return;
+      }
+
+      const btn = document.getElementById("btn-sincronizar-master");
+      const label = document.getElementById("sync-btn-label");
+      syncEnCurso = true;
+      if (btn) btn.disabled = true;
+      if (label) label.textContent = "⏳ Sincronizando...";
+
+      try {
+        // 1) Enviar primero cualquier venta pendiente en cola offline
+        const resCola = await procesarColaPendiente({ silencioso: true });
+
+        // 2) Leer estado actualizado del Google Sheet Master (doGet)
+        const cfg = obtenerConfigMaster();
+        const url = `${cfg.webAppUrl}${cfg.webAppUrl.includes("?") ? "&" : "?"}token=${encodeURIComponent(cfg.apiToken)}&action=sync`;
+        const resp = await fetch(url, { method: "GET", redirect: "follow" });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+
+        const data = await resp.json();
+        if (!data || !data.ok || !Array.isArray(data.ventas)) {
+          throw new Error((data && data.error) || "El Master no devolvió un arreglo válido de ventas.");
+        }
+
+        // 3) Combinar ventas del Master (id estrictamente como String) con cualquier venta aún en cola
+        const idsMaster = new Set(data.ventas.map(v => String(v.id ?? "").trim().toUpperCase()));
+        const ventasCombinadas = data.ventas.map((v, idx) => ({
+          ...v,
+          id: String(v.id ?? (idx + 1)).trim(),
+          fecha: normalizarFechaISO(v.fecha),
+          precio: limpiarNumero(v.precio),
+          envio: limpiarNumero(v.envio),
+          comClip: limpiarNumero(v.comClip),
+          ingresoNeto: limpiarNumero(v.ingresoNeto),
+          comDuenoPct: limpiarNumero(v.comDuenoPct),
+          gananciaDueno: limpiarNumero(v.gananciaDueno),
+          gananciaMaton: limpiarNumero(v.gananciaMaton),
+          costoUnitario: limpiarNumero(v.costoUnitario)
+        }));
+
+        syncQueue.forEach(item => {
+          if (item && item.venta) {
+            const key = String(item.venta.id || "").trim().toUpperCase();
+            if (!idsMaster.has(key)) {
+              ventasCombinadas.push({ ...item.venta, id: String(item.venta.id || "").trim() });
+            }
+          }
+        });
+
+        appState.ventas = ventasCombinadas;
+        if (data.gastosDiarios && typeof data.gastosDiarios === "object") {
+          appState.gastosDiarios = data.gastosDiarios;
+        }
+        if (Array.isArray(data.consignasZero)) {
+          appState.consignasZero = data.consignasZero;
+        }
+        if (Array.isArray(data.catalogoCDs)) {
+          appState.catalogoCDs = data.catalogoCDs;
+        }
+        if (Array.isArray(data.catalogoLPs)) {
+          appState.catalogoLPs = data.catalogoLPs;
+        }
+        if (Array.isArray(data.consignaLaloMartinez)) {
+          appState.consignaLaloMartinez = data.consignaLaloMartinez;
+        }
+
+        const hora = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+        ultimoEstadoSync = `Master ${hora}`;
+        guardarEnLocalStorage();
+        // Respeta el filtro por consignatario persistido y recalcula totales y desglose en vivo
+        refrescarTodaLaUI();
+
+        const extraCola = resCola.enviadas > 0 ? `\n• ${resCola.enviadas} venta(s) de la cola offline subidas al Master` : "";
+        const extraRest = resCola.restantes > 0 ? `\n• ${resCola.restantes} venta(s) siguen en cola local` : "";
+        alert(`¡Sincronización completa con Master!\n• ${data.ventas.length} ventas cargadas desde Registro_Ventas${extraCola}${extraRest}`);
+      } catch (err) {
+        console.error("Error al sincronizar con Master:", err);
+        ultimoEstadoSync = "Error sync";
+        actualizarIndicadorEstado();
+        alert(`No se pudo sincronizar con Google Sheets Master.\nDetalle: ${err && err.message ? err.message : err}\n\nTus datos locales y la cola offline siguen intactos.`);
+      } finally {
+        syncEnCurso = false;
+        if (btn) btn.disabled = false;
+        if (label) label.textContent = "☁️ Sincronizar con Master";
+      }
+    }
+
+    // Lector de Excel / CSV
     document.getElementById("excel-upload").addEventListener("change", function (e) {
       const file = e.target.files[0];
       if (!file) return;
 
       const reader = new FileReader();
       reader.onload = function (evt) {
-        const data = new Uint8Array(evt.target.result);
-        const workbook = XLSX.read(data, { type: "array", cellDates: true });
-        procesarWorkbookExcel(workbook);
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const workbook = XLSX.read(data, { type: "array", cellDates: true });
+          procesarWorkbookExcel(workbook);
+        } catch (err) {
+          console.error("Error al leer archivo:", err);
+          alert("No se pudo leer el archivo. Verifica que sea un .xlsx, .xls o .csv válido.");
+        } finally {
+          e.target.value = "";
+        }
       };
       reader.readAsArrayBuffer(file);
     });
 
     function normalizarFechaISO(valor) {
-      if (!valor) return "";
-      if (valor instanceof Date && !isNaN(valor)) {
-        return valor.toISOString().split("T")[0];
+      if (valor === null || valor === undefined || valor === "") return "";
+
+      // Serial numérico de Excel (evita desfases de zona horaria)
+      if (typeof valor === "number" && isFinite(valor)) {
+        if (typeof XLSX !== "undefined" && XLSX.SSF && XLSX.SSF.parse_date_code) {
+          const parsedCode = XLSX.SSF.parse_date_code(valor);
+          if (parsedCode && parsedCode.y && parsedCode.m && parsedCode.d) {
+            return `${parsedCode.y}-${String(parsedCode.m).padStart(2, "0")}-${String(parsedCode.d).padStart(2, "0")}`;
+          }
+        }
+        const utcDate = new Date(Math.round((valor - 25569) * 86400 * 1000));
+        if (!isNaN(utcDate.getTime())) {
+          return `${utcDate.getUTCFullYear()}-${String(utcDate.getUTCMonth() + 1).padStart(2, "0")}-${String(utcDate.getUTCDate()).padStart(2, "0")}`;
+        }
       }
+
+      if (valor instanceof Date && !isNaN(valor.getTime())) {
+        // Si viene exactamente a medianoche UTC (p.ej. ISO sin hora), leer componentes UTC sin desfase local
+        if (valor.getUTCHours() === 0 && valor.getUTCMinutes() === 0 && valor.getUTCSeconds() === 0 && valor.getUTCMilliseconds() === 0) {
+          return `${valor.getUTCFullYear()}-${String(valor.getUTCMonth() + 1).padStart(2, "0")}-${String(valor.getUTCDate()).padStart(2, "0")}`;
+        }
+        // Compensar redondeo sub-minuto cerca de medianoche local de SheetJS (23:58+)
+        const ajustada = (valor.getHours() === 23 && valor.getMinutes() >= 58)
+          ? new Date(valor.getTime() + 120000)
+          : valor;
+        return obtenerFechaLocalISO(ajustada);
+      }
+
       const str = String(valor).trim();
-      if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0, 10);
+      const matchYMD = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (matchYMD) {
+        return `${matchYMD[1]}-${matchYMD[2].padStart(2, "0")}-${matchYMD[3].padStart(2, "0")}`;
+      }
       const matchDMY = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
       if (matchDMY) {
         return `${matchDMY[3]}-${matchDMY[2].padStart(2, "0")}-${matchDMY[1].padStart(2, "0")}`;
       }
+      const matchDMY2 = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2})$/);
+      if (matchDMY2) {
+        return `20${matchDMY2[3]}-${matchDMY2[2].padStart(2, "0")}-${matchDMY2[1].padStart(2, "0")}`;
+      }
       const parsed = new Date(str);
-      if (!isNaN(parsed)) return parsed.toISOString().split("T")[0];
+      if (!isNaN(parsed.getTime())) return obtenerFechaLocalISO(parsed);
       return str;
     }
 
@@ -685,12 +1288,17 @@
     }
 
     function procesarWorkbookExcel(workbook) {
-      if (workbook.Sheets["Registro_Ventas"]) {
-        const rows = XLSX.utils.sheet_to_json(workbook.Sheets["Registro_Ventas"], { header: 1, defval: "" });
+      const hojaVentas =
+        workbook.Sheets["Registro_Ventas"] ||
+        (workbook.SheetNames.length === 1 ? workbook.Sheets[workbook.SheetNames[0]] : null);
+
+      if (hojaVentas) {
+        const rows = XLSX.utils.sheet_to_json(hojaVentas, { header: 1, defval: "" });
         const nuevasVentas = [];
-        let startIdx = 2;
+        let startIdx = workbook.Sheets["Registro_Ventas"] ? 2 : 0;
         for (let i = 0; i < Math.min(rows.length, 10); i++) {
-          if (String(rows[i][0]).trim().toUpperCase() === "ID") {
+          const primeraCelda = String(rows[i][0] || "").replace(/^\uFEFF/, "").trim().toUpperCase();
+          if (primeraCelda === "ID") {
             startIdx = i + 1;
             break;
           }
@@ -698,7 +1306,8 @@
         for (let i = startIdx; i < rows.length; i++) {
           const r = rows[i];
           if (!r || (!r[0] && !r[4] && !r[5])) continue;
-          const id = parseInt(r[0], 10) || (nuevasVentas.length + 1);
+          const rawId = String(r[0] !== null && r[0] !== undefined ? r[0] : "").trim();
+          const id = rawId || String(nuevasVentas.length + 1);
           const fecha = normalizarFechaISO(r[1]);
           const lugar = String(r[2] || "El Chorro").trim();
           const formato = String(r[3] || "CD").trim();
@@ -854,6 +1463,7 @@
         dueno === "Z" ? `Pago a Zero (Costo Base):` : `Pago a ${dueno} (${Math.round(res.comDuenoPct * 100)}%):`;
       document.getElementById("preview-dueno").textContent = `$${res.gananciaDueno.toFixed(2)}`;
       document.getElementById("preview-maton").textContent = `$${res.gananciaMaton.toFixed(2)}`;
+      actualizarPreviewIdPOS();
     }
 
     function filtrarSugerenciasPOS(query) {
@@ -928,9 +1538,6 @@
 
     function registrarVenta(e) {
       e.preventDefault();
-      const maxId = appState.ventas.reduce((max, v) => Math.max(max, v.id || 0), 0);
-      const nuevoId = maxId + 1;
-
       const fecha = document.getElementById("pos-fecha").value;
       const lugar = document.getElementById("pos-lugar").value;
       const formato = document.getElementById("pos-formato").value;
@@ -943,10 +1550,13 @@
       const costoBase = limpiarNumero(document.getElementById("pos-costo-base").value);
       const notas = document.getElementById("pos-notas").value.trim();
 
+      const nuevoId = generarProximoIdVenta(dueno, formato);
+      const clientTxId = generarClientTxId();
       const calc = calcularFinanzasVenta({ precio, metodo, envio, dueno, costoBase });
 
       const nuevaVenta = {
-        id: nuevoId,
+        id: String(nuevoId),
+        client_tx_id: clientTxId,
         fecha,
         lugar,
         formato,
@@ -964,7 +1574,7 @@
         costoUnitario: costoBase > 0 ? costoBase : 0,
         statusPago: (dueno === "MR") ? "N/A" : "Pendiente",
         notas,
-        anio: parseInt(fecha.substring(0, 4), 10) || 2026
+        anio: parseInt(fecha.substring(0, 4), 10) || new Date().getFullYear()
       };
 
       appState.ventas.push(nuevaVenta);
@@ -981,6 +1591,36 @@
       }
 
       guardarEnLocalStorage();
+
+      // Si hay conexión configurada al Google Sheet Master, enviar en vivo (o encolar offline en localStorage)
+      if (tieneConfigMaster()) {
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          encolarVentaPendiente(nuevaVenta, clientTxId);
+          ultimoEstadoSync = "Sin conexión (en cola)";
+          actualizarIndicadorEstado();
+        } else {
+          // Encolar preventivamente hasta confirmar respuesta del Master (muestra "Pendiente de sync")
+          encolarVentaPendiente(nuevaVenta, clientTxId);
+          enviarVentaAMaster(nuevaVenta, { fromQueue: false, clientTxId })
+            .then(res => {
+              // Sacar de la cola al confirmarse el guardado en Master
+              syncQueue = syncQueue.filter(item =>
+                item && item.client_tx_id !== clientTxId && String(item.venta?.id || "") !== String(nuevoId)
+              );
+              guardarColaPendiente();
+              const idAsignado = String(res.id || (res.venta && res.venta.id) || nuevoId);
+              ultimoEstadoSync = `Enviado ${idAsignado}`;
+              refrescarTodaLaUI();
+            })
+            .catch(err => {
+              console.warn("No se pudo enviar al Master; la venta permanece en cola localStorage:", err);
+              ultimoEstadoSync = "Pendiente en cola";
+              actualizarIndicadorEstado();
+              renderizarTablaVentasPOS();
+            });
+        }
+      }
+
       refrescarTodaLaUI();
 
       document.getElementById("pos-artista").value = "";
@@ -994,15 +1634,18 @@
     }
 
     function eliminarVenta(id) {
-      if (!confirm(`¿Eliminar venta ID #${id}?`)) return;
-      appState.ventas = appState.ventas.filter(v => v.id !== id);
+      const idStr = String(id ?? "").trim();
+      if (!confirm(`¿Eliminar venta ${formatearIdDisplay(idStr)}?`)) return;
+      appState.ventas = appState.ventas.filter(v => String(v.id ?? "") !== idStr);
+      syncQueue = syncQueue.filter(item => String(item?.venta?.id ?? "") !== idStr);
+      guardarColaPendiente();
       guardarEnLocalStorage();
       refrescarTodaLaUI();
     }
 
     // OPCIÓN 1: Copiar ventas nuevas al portapapeles
     function copiarVentasNuevasPortapapeles() {
-      const fechaHoy = document.getElementById("pos-fecha").value || new Date().toISOString().split("T")[0];
+      const fechaHoy = document.getElementById("pos-fecha").value || obtenerFechaLocalISO();
       const ventasHoy = appState.ventas.filter(v => v.fecha === fechaHoy);
 
       if (ventasHoy.length === 0) {
@@ -1011,7 +1654,7 @@
       }
 
       const lineas = ventasHoy.map(v => [
-        v.id, v.fecha, v.lugar, v.formato, v.artista, v.titulo, v.dueno,
+        String(v.id ?? ""), v.fecha, v.lugar, v.formato, v.artista, v.titulo, v.dueno,
         v.precio, v.metodo, v.envio || "", v.comClip, v.ingresoNeto,
         v.comDuenoPct, v.gananciaDueno, v.gananciaMaton, v.costoUnitario || "",
         v.gananciaMaton, v.precio > 0 ? +(v.gananciaMaton / v.precio).toFixed(4) : 0,
@@ -1029,7 +1672,7 @@
 
     // OPCIÓN 2: Descargar Excel (.xlsx) exclusivamente con las ventas de hoy
     function descargarExcelVentasHoy() {
-      const fechaHoy = document.getElementById("pos-fecha").value || new Date().toISOString().split("T")[0];
+      const fechaHoy = document.getElementById("pos-fecha").value || obtenerFechaLocalISO();
       const ventasHoy = appState.ventas.filter(v => v.fecha === fechaHoy);
 
       if (ventasHoy.length === 0) {
@@ -1042,7 +1685,7 @@
         ["ID", "Fecha", "Lugar", "Formato", "Artista", "Título", "Dueño", "Precio", "Método", "Envío", "Com CLIP", "Ingreso Neto", "Com Dueño %", "Ganancia Dueño", "Ganancia Matón", "Costo", "Margen Bruto", "Margen %", "Status", "Notas", "Año"]
       ];
       const filasVentas = ventasHoy.map(v => [
-        v.id, v.fecha, v.lugar, v.formato, v.artista, v.titulo, v.dueno,
+        String(v.id ?? ""), v.fecha, v.lugar, v.formato, v.artista, v.titulo, v.dueno,
         v.precio, v.metodo, v.envio || "", v.comClip, v.ingresoNeto,
         v.comDuenoPct, v.gananciaDueno, v.gananciaMaton, v.costoUnitario || "",
         v.gananciaMaton, v.precio > 0 ? +(v.gananciaMaton / v.precio).toFixed(4) : 0,
@@ -1055,9 +1698,9 @@
     }
 
     function refrescarTodaLaUI() {
-      const nextId = appState.ventas.reduce((max, v) => Math.max(max, v.id || 0), 0) + 1;
-      document.getElementById("pos-next-id").textContent = `ID #${nextId}`;
-
+      actualizarPreviewIdPOS();
+      actualizarBadgeCola();
+      actualizarSelectorConsignatariosPOS();
       actualizarSelectorFechasDashboard();
       renderizarTablaVentasPOS();
       renderizarDashboard();
@@ -1066,35 +1709,206 @@
       renderizarCatalogo();
     }
 
+    function actualizarSelectorConsignatariosPOS() {
+      const sel = document.getElementById("filtro-ventas-consignatario");
+      if (!sel) return;
+
+      const valorGuardado = localStorage.getItem(FILTER_STORAGE_KEY);
+      const valorActual = sel.dataset.inicializado === "1"
+        ? (sel.value || "ALL")
+        : (valorGuardado || sel.value || "ALL");
+      sel.dataset.inicializado = "1";
+
+      const totalGeneral = appState.ventas.length;
+
+      // Escáner dinámico de códigos de dueño únicos (incluyendo manuales) sin mutar el dataset original
+      const aliasesConocidos = new Set(OPCIONES_CONSIGNATARIO_FILTRO.flatMap(o => o.aliases));
+      const extrasMap = new Map();
+      appState.ventas.forEach(v => {
+        const raw = String(v.dueno || "").trim();
+        const norm = normalizarTextoConsignatario(raw);
+        if (raw && !aliasesConocidos.has(norm) && !extrasMap.has(norm)) {
+          extrasMap.set(norm, raw);
+        }
+      });
+
+      const opciones = [
+        `<option value="ALL">Todos los consignatarios${totalGeneral > 0 ? ` (${totalGeneral})` : ""}</option>`
+      ];
+
+      OPCIONES_CONSIGNATARIO_FILTRO.forEach(op => {
+        const count = appState.ventas.filter(v => coincideConsignatario(v.dueno, op.value)).length;
+        opciones.push(
+          `<option value="${escaparHTML(op.value)}">${escaparHTML(op.label)}${count > 0 ? ` (${count})` : ""}</option>`
+        );
+      });
+
+      extrasMap.forEach(extraCode => {
+        const count = appState.ventas.filter(v => coincideConsignatario(v.dueno, extraCode)).length;
+        opciones.push(
+          `<option value="${escaparHTML(extraCode)}">${escaparHTML(extraCode)}${count > 0 ? ` (${count})` : ""}</option>`
+        );
+      });
+
+      sel.innerHTML = opciones.join("");
+
+      const valoresDisponibles = new Set(["ALL", ...OPCIONES_CONSIGNATARIO_FILTRO.map(o => o.value), ...extrasMap.values()]);
+      sel.value = valoresDisponibles.has(valorActual) ? valorActual : "ALL";
+    }
+
+    function seleccionarConsignatarioDesdeResumen(clave) {
+      const sel = document.getElementById("filtro-ventas-consignatario");
+      if (!sel) return;
+      sel.value = (sel.value === clave) ? "ALL" : clave;
+      renderizarTablaVentasPOS();
+    }
+
+    function limpiarFiltrosVentasPOS() {
+      const sel = document.getElementById("filtro-ventas-consignatario");
+      const txt = document.getElementById("filtro-ventas-texto");
+      if (sel) sel.value = "ALL";
+      if (txt) txt.value = "";
+      localStorage.setItem(FILTER_STORAGE_KEY, "ALL");
+      renderizarTablaVentasPOS();
+    }
+
     function renderizarTablaVentasPOS() {
       const tbody = document.getElementById("tabla-ventas-pos");
-      const q = (document.getElementById("filtro-ventas-texto").value || "").toLowerCase();
+      const tfoot = document.getElementById("tabla-ventas-pos-footer");
+      const selConsignatario = document.getElementById("filtro-ventas-consignatario");
+      const consignatario = selConsignatario ? selConsignatario.value : "ALL";
+      const q = (document.getElementById("filtro-ventas-texto").value || "").trim().toLowerCase();
 
-      const filtradas = appState.ventas
-        .filter(v => !q || v.artista.toLowerCase().includes(q) || v.titulo.toLowerCase().includes(q) || v.dueno.toLowerCase().includes(q) || String(v.id).includes(q))
-        .slice().sort((a, b) => b.id - a.id).slice(0, 60);
+      try {
+        localStorage.setItem(FILTER_STORAGE_KEY, consignatario);
+      } catch (e) {
+        // Ignorar errores de almacenamiento privado
+      }
 
-      if (filtradas.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" class="p-6 text-center text-zinc-500">No hay ventas registradas.</td></tr>`;
+      const btnLimpiar = document.getElementById("btn-limpiar-filtro-pos");
+      if (btnLimpiar) {
+        btnLimpiar.classList.toggle("hidden", consignatario === "ALL" && q === "");
+      }
+
+      const filtradasTodas = appState.ventas
+        .filter(v => {
+          const okConsignatario = coincideConsignatario(v.dueno, consignatario);
+          if (!okConsignatario) return false;
+          if (!q) return true;
+          return (
+            String(v.artista || "").toLowerCase().includes(q) ||
+            String(v.titulo || "").toLowerCase().includes(q) ||
+            String(v.dueno || "").toLowerCase().includes(q) ||
+            String(v.id || "").toLowerCase().includes(q)
+          );
+        })
+        .slice()
+        .sort(compararVentasDesc);
+
+      let totalBruto = 0;
+      let totalDueno = 0;
+      let totalMaton = 0;
+      const desgloseMap = new Map();
+
+      filtradasTodas.forEach(v => {
+        const bruto = Number(v.precio) || 0;
+        const duenoMonto = Number(v.gananciaDueno) || 0;
+        const matonMonto = Number(v.gananciaMaton) || 0;
+        totalBruto += bruto;
+        totalDueno += duenoMonto;
+        totalMaton += matonMonto;
+
+        const clave = resolverClaveConsignatario(v.dueno) || "Sin dueño";
+        if (!desgloseMap.has(clave)) {
+          desgloseMap.set(clave, { clave, count: 0, bruto: 0, dueno: 0, maton: 0 });
+        }
+        const grupo = desgloseMap.get(clave);
+        grupo.count += 1;
+        grupo.bruto += bruto;
+        grupo.dueno += duenoMonto;
+        grupo.maton += matonMonto;
+      });
+
+      document.getElementById("pos-total-count").textContent = String(filtradasTodas.length);
+      document.getElementById("pos-total-bruto").textContent = formatearMonedaMX(totalBruto);
+      document.getElementById("pos-total-dueno").textContent = formatearMonedaMX(totalDueno);
+      document.getElementById("pos-total-maton").textContent = formatearMonedaMX(totalMaton);
+
+      const desgloseEl = document.getElementById("pos-desglose-consignatarios");
+      if (desgloseEl) {
+        const grupos = Array.from(desgloseMap.values()).sort((a, b) => b.bruto - a.bruto || b.count - a.count);
+        if (grupos.length === 0) {
+          desgloseEl.innerHTML = "";
+          desgloseEl.classList.add("hidden");
+        } else {
+          desgloseEl.classList.remove("hidden");
+          desgloseEl.innerHTML = `<span class="text-[10px] uppercase font-bold text-zinc-500 mr-1">Desglose:</span>` +
+            grupos.map(g => {
+              const activo = consignatario === g.clave;
+              return `
+                <button type="button" data-clave="${escaparHTML(g.clave)}" onclick="seleccionarConsignatarioDesdeResumen(this.dataset.clave)" class="px-2 py-0.5 rounded-md border text-[11px] font-mono transition ${activo ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold' : 'bg-zinc-900 border-zinc-700/80 text-zinc-300 hover:border-amber-500/60'}">
+                  ${escaparHTML(g.clave)} (${g.count}) · ${formatearMonedaMX(g.bruto)}
+                </button>
+              `;
+            }).join("");
+        }
+      }
+
+      const nota = document.getElementById("pos-filtro-nota");
+      if (nota) {
+        if (filtradasTodas.length > 60) {
+          nota.textContent = `Mostrando las 60 más recientes de ${filtradasTodas.length} ventas filtradas (conteo, totales y desglose calculados sobre las ${filtradasTodas.length}).`;
+          nota.classList.remove("hidden");
+        } else {
+          nota.textContent = "";
+          nota.classList.add("hidden");
+        }
+      }
+
+      const visibles = filtradasTodas.slice(0, 60);
+
+      if (visibles.length === 0) {
+        const hayFiltroActivo = consignatario !== "ALL" || q !== "";
+        tbody.innerHTML = `<tr><td colspan="9" class="p-6 text-center text-zinc-500">${hayFiltroActivo ? "No hay ventas que coincidan con el filtro seleccionado." : "No hay ventas registradas."}</td></tr>`;
+        if (tfoot) tfoot.innerHTML = "";
         return;
       }
 
-      tbody.innerHTML = filtradas.map(v => `
+      tbody.innerHTML = visibles.map(v => {
+        const pendienteSync = esVentaEnCola(v.id);
+        return `
         <tr class="hover:bg-zinc-900/60">
-          <td class="p-2 font-mono text-zinc-400">#${v.id}</td>
-          <td class="p-2 font-mono whitespace-nowrap">${v.fecha}</td>
-          <td class="p-2">
-            <div class="font-bold text-white">${v.artista}</div>
-            <div class="text-zinc-400 text-[11px]">${v.titulo} <span class="text-amber-400">[${v.formato}]</span></div>
+          <td class="p-2 font-mono text-zinc-400 whitespace-nowrap">
+            <div>${escaparHTML(formatearIdDisplay(v.id))}</div>
+            ${pendienteSync ? `<div class="mt-0.5 inline-block px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-[9px] font-sans font-bold text-amber-300">⏳ Pendiente de sync</div>` : ""}
           </td>
-          <td class="p-2"><span class="bg-zinc-800 px-2 py-0.5 rounded font-bold text-zinc-200">${v.dueno}</span></td>
-          <td class="p-2 text-right font-mono font-bold text-white">$${v.precio.toFixed(2)}</td>
-          <td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-zinc-800 text-zinc-300">${v.metodo}</span></td>
-          <td class="p-2 text-right font-mono text-sky-400">$${v.gananciaDueno.toFixed(2)}</td>
-          <td class="p-2 text-right font-mono font-bold text-emerald-400">$${v.gananciaMaton.toFixed(2)}</td>
-          <td class="p-2 text-center"><button onclick="eliminarVenta(${v.id})" class="text-zinc-500 hover:text-red-400 px-1">✕</button></td>
+          <td class="p-2 font-mono whitespace-nowrap">${escaparHTML(v.fecha)}</td>
+          <td class="p-2">
+            <div class="font-bold text-white">${escaparHTML(v.artista)}</div>
+            <div class="text-zinc-400 text-[11px]">${escaparHTML(v.titulo)} <span class="text-amber-400">[${escaparHTML(v.formato)}]</span></div>
+          </td>
+          <td class="p-2"><span class="bg-zinc-800 px-2 py-0.5 rounded font-bold text-zinc-200">${escaparHTML(v.dueno)}</span></td>
+          <td class="p-2 text-right font-mono font-bold text-white">$${(Number(v.precio) || 0).toFixed(2)}</td>
+          <td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-zinc-800 text-zinc-300">${escaparHTML(v.metodo)}</span></td>
+          <td class="p-2 text-right font-mono text-sky-400">$${(Number(v.gananciaDueno) || 0).toFixed(2)}</td>
+          <td class="p-2 text-right font-mono font-bold text-emerald-400">$${(Number(v.gananciaMaton) || 0).toFixed(2)}</td>
+          <td class="p-2 text-center"><button type="button" data-id="${escaparHTML(String(v.id ?? ""))}" onclick="eliminarVenta(this.dataset.id)" class="text-zinc-500 hover:text-red-400 px-1">✕</button></td>
         </tr>
-      `).join("");
+      `;
+      }).join("");
+
+      if (tfoot) {
+        tfoot.innerHTML = `
+          <tr class="font-black text-white">
+            <td colspan="4" class="p-2 text-amber-400 whitespace-nowrap">TOTAL (${filtradasTodas.length} ${filtradasTodas.length === 1 ? "venta" : "ventas"})</td>
+            <td class="p-2 text-right font-mono text-amber-400 whitespace-nowrap">${formatearMonedaMX(totalBruto)}</td>
+            <td class="p-2"></td>
+            <td class="p-2 text-right font-mono text-sky-400 whitespace-nowrap">${formatearMonedaMX(totalDueno)}</td>
+            <td class="p-2 text-right font-mono text-emerald-400 whitespace-nowrap">${formatearMonedaMX(totalMaton)}</td>
+            <td class="p-2"></td>
+          </tr>
+        `;
+      }
     }
 
     function actualizarSelectorFechasDashboard() {
@@ -1231,7 +2045,7 @@
 
     function renderizarLiquidaciones() {
       const socio = document.getElementById("liq-selector-dueno").value;
-      const lista = appState.ventas.filter(v => v.dueno === socio).sort((a, b) => b.id - a.id);
+      const lista = appState.ventas.filter(v => coincideConsignatario(v.dueno, socio)).slice().sort(compararVentasDesc);
       let totalSocio = 0, pagado = 0, pendiente = 0;
       lista.forEach(v => {
         totalSocio += v.gananciaDueno;
@@ -1254,18 +2068,18 @@
         const esPagado = v.statusPago && !v.statusPago.toLowerCase().includes("pendiente");
         return `
           <tr class="hover:bg-zinc-900/60">
-            <td class="p-2 font-mono text-zinc-400">#${v.id}</td>
-            <td class="p-2 font-mono">${v.fecha}</td>
-            <td class="p-2 font-bold text-white">${v.artista} — ${v.titulo}</td>
-            <td class="p-2 text-amber-400 font-bold">${v.formato}</td>
-            <td class="p-2 text-right font-mono">$${v.precio.toFixed(2)}</td>
-            <td class="p-2 uppercase font-mono text-zinc-400">${v.metodo}</td>
-            <td class="p-2 text-right font-mono text-red-400">-$${v.comClip.toFixed(2)}</td>
-            <td class="p-2 text-right font-mono font-bold text-sky-400">$${v.gananciaDueno.toFixed(2)}</td>
-            <td class="p-2 text-right font-mono text-emerald-400">$${v.gananciaMaton.toFixed(2)}</td>
+            <td class="p-2 font-mono text-zinc-400 whitespace-nowrap">${escaparHTML(formatearIdDisplay(v.id))}</td>
+            <td class="p-2 font-mono whitespace-nowrap">${escaparHTML(v.fecha)}</td>
+            <td class="p-2 font-bold text-white">${escaparHTML(v.artista)} — ${escaparHTML(v.titulo)}</td>
+            <td class="p-2 text-amber-400 font-bold">${escaparHTML(v.formato)}</td>
+            <td class="p-2 text-right font-mono">$${(Number(v.precio) || 0).toFixed(2)}</td>
+            <td class="p-2 uppercase font-mono text-zinc-400">${escaparHTML(v.metodo)}</td>
+            <td class="p-2 text-right font-mono text-red-400">-$${(Number(v.comClip) || 0).toFixed(2)}</td>
+            <td class="p-2 text-right font-mono font-bold text-sky-400">$${(Number(v.gananciaDueno) || 0).toFixed(2)}</td>
+            <td class="p-2 text-right font-mono text-emerald-400">$${(Number(v.gananciaMaton) || 0).toFixed(2)}</td>
             <td class="p-2 text-center">
-              <button onclick="alternarStatusPagoVenta(${v.id})" class="px-2.5 py-1 rounded-md text-[11px] font-extrabold ${esPagado ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-amber-500 text-black'}">
-                ${esPagado ? '✔ ' + v.statusPago : '⏳ Pendiente'}
+              <button type="button" data-id="${escaparHTML(String(v.id ?? ""))}" onclick="alternarStatusPagoVenta(this.dataset.id)" class="px-2.5 py-1 rounded-md text-[11px] font-extrabold ${esPagado ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-amber-500 text-black'}">
+                ${esPagado ? '✔ ' + escaparHTML(v.statusPago) : '⏳ Pendiente'}
               </button>
             </td>
           </tr>
@@ -1274,20 +2088,21 @@
     }
 
     function alternarStatusPagoVenta(id) {
-      const v = appState.ventas.find(item => item.id === id);
+      const idStr = String(id ?? "").trim();
+      const v = appState.ventas.find(item => String(item.id ?? "") === idStr);
       if (!v) return;
       const esPagado = v.statusPago && !v.statusPago.toLowerCase().includes("pendiente");
-      v.statusPago = esPagado ? "Pendiente" : `Pagado (${new Date().toISOString().split("T")[0]})`;
+      v.statusPago = esPagado ? "Pendiente" : `Pagado (${obtenerFechaLocalISO()})`;
       guardarEnLocalStorage();
       renderizarLiquidaciones();
     }
 
     function marcarTodosPagadosConsignador() {
       const socio = document.getElementById("liq-selector-dueno").value;
-      const refCorte = prompt(`Etiqueta de pago para ${socio}:`, `Pagado ${new Date().toISOString().split("T")[0]}`);
+      const refCorte = prompt(`Etiqueta de pago para ${socio}:`, `Pagado ${obtenerFechaLocalISO()}`);
       if (!refCorte) return;
       appState.ventas.forEach(v => {
-        if (v.dueno === socio && (!v.statusPago || v.statusPago.toLowerCase().includes("pendiente"))) v.statusPago = refCorte;
+        if (coincideConsignatario(v.dueno, socio) && (!v.statusPago || v.statusPago.toLowerCase().includes("pendiente"))) v.statusPago = refCorte;
       });
       guardarEnLocalStorage();
       renderizarLiquidaciones();
@@ -1327,16 +2142,16 @@
         `;
       }).join("");
 
-      document.getElementById("tabla-clip-detalle").innerHTML = cobrosClip.slice().sort((a, b) => b.id - a.id).map(v => {
+      document.getElementById("tabla-clip-detalle").innerHTML = cobrosClip.slice().sort(compararVentasDesc).map(v => {
         const com = v.comClip || +(v.precio * TASA_CLIP).toFixed(2);
         const neto = +(v.precio - com).toFixed(2);
         return `
           <tr class="hover:bg-zinc-900/60">
-            <td class="p-2 font-mono text-zinc-400">#${v.id}</td>
-            <td class="p-2 font-mono">${v.fecha}</td>
-            <td class="p-2 font-bold text-white">${v.artista} — ${v.titulo}</td>
-            <td class="p-2 font-bold text-amber-400">${v.dueno}</td>
-            <td class="p-2 text-right font-mono">$${v.precio.toFixed(2)}</td>
+            <td class="p-2 font-mono text-zinc-400 whitespace-nowrap">${escaparHTML(formatearIdDisplay(v.id))}</td>
+            <td class="p-2 font-mono whitespace-nowrap">${escaparHTML(v.fecha)}</td>
+            <td class="p-2 font-bold text-white">${escaparHTML(v.artista)} — ${escaparHTML(v.titulo)}</td>
+            <td class="p-2 font-bold text-amber-400">${escaparHTML(v.dueno)}</td>
+            <td class="p-2 text-right font-mono">$${(Number(v.precio) || 0).toFixed(2)}</td>
             <td class="p-2 text-right font-mono text-red-400">-$${com.toFixed(2)}</td>
             <td class="p-2 text-right font-mono font-bold text-emerald-400">$${neto.toFixed(2)}</td>
           </tr>
@@ -1409,10 +2224,10 @@
       const wb = XLSX.utils.book_new();
       const filasVentas = [
         ["ID", "Fecha", "Lugar", "Formato", "Artista", "Título", "Dueño", "Precio", "Método", "Envío", "Com CLIP", "Ingreso Neto", "Com Dueño %", "Ganancia Dueño", "Ganancia Matón", "Costo", "Margen Bruto", "Margen %", "Status", "Notas", "Año"],
-        ...appState.ventas.map(v => [v.id, v.fecha, v.lugar, v.formato, v.artista, v.titulo, v.dueno, v.precio, v.metodo, v.envio, v.comClip, v.ingresoNeto, v.comDuenoPct, v.gananciaDueno, v.gananciaMaton, v.costoUnitario, v.gananciaMaton, v.precio > 0 ? v.gananciaMaton/v.precio : 0, v.statusPago, v.notas, v.anio])
+        ...appState.ventas.map(v => [String(v.id ?? ""), v.fecha, v.lugar, v.formato, v.artista, v.titulo, v.dueno, v.precio, v.metodo, v.envio, v.comClip, v.ingresoNeto, v.comDuenoPct, v.gananciaDueno, v.gananciaMaton, v.costoUnitario, v.gananciaMaton, v.precio > 0 ? v.gananciaMaton/v.precio : 0, v.statusPago, v.notas, v.anio])
       ];
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(filasVentas), "Registro_Ventas");
-      XLSX.writeFile(wb, `Respaldo_Maton_${new Date().toISOString().split("T")[0]}.xlsx`);
+      XLSX.writeFile(wb, `Respaldo_Maton_${obtenerFechaLocalISO()}.xlsx`);
     }
 
     function cambiarTab(tabId) {
