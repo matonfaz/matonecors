@@ -1120,6 +1120,183 @@
       actualizarInfoColaModal();
     }
 
+    function normalizarEncabezadoCelda(val) {
+      return String(val ?? "")
+        .replace(/^\uFEFF/, "")
+        .replace(/[\r\n]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function parsearMatrizRegistroVentas(rows, { defaultStartIdx = 2 } = {}) {
+      if (!Array.isArray(rows) || rows.length === 0) return [];
+      const nuevasVentas = [];
+      let startIdx = defaultStartIdx;
+
+      for (let i = 0; i < Math.min(rows.length, 10); i++) {
+        const r = rows[i];
+        if (!Array.isArray(r)) continue;
+        const c0 = normalizarEncabezadoCelda(r[0]);
+        if (c0 === "id" || c0.startsWith("id ")) {
+          startIdx = i + 1;
+          break;
+        }
+      }
+
+      for (let i = startIdx; i < rows.length; i++) {
+        const r = rows[i];
+        if (!Array.isArray(r)) continue;
+        const rawId = String(r[0] !== null && r[0] !== undefined ? r[0] : "").trim();
+        const artista = String(r[4] !== null && r[4] !== undefined ? r[4] : "").trim();
+        const titulo = String(r[5] !== null && r[5] !== undefined ? r[5] : "").trim();
+        if (!rawId && !artista && !titulo) continue;
+        if (rawId.toUpperCase() === "TOTAL" && !artista && !titulo) continue;
+
+        const id = rawId || String(nuevasVentas.length + 1);
+        const fecha = normalizarFechaISO(r[1]);
+        const lugar = String(r[2] || "El Chorro").trim();
+        const formato = String(r[3] || "CD").trim();
+        const dueno = String(r[6] || "MR").trim();
+        const precio = limpiarNumero(r[7]);
+        const metodo = String(r[8] || "efe").trim();
+        const envio = limpiarNumero(r[9]);
+        const costoUnitario = limpiarNumero(r[15]);
+
+        const calculadasVacias =
+          String(r[11] ?? "").trim() === "" &&
+          String(r[13] ?? "").trim() === "" &&
+          String(r[14] ?? "").trim() === "";
+        const fallbackCalc = calculadasVacias
+          ? calcularFinanzasVenta({ precio, metodo, envio, dueno, costoBase: costoUnitario })
+          : null;
+
+        const comClip = fallbackCalc ? fallbackCalc.comClip : limpiarNumero(r[10]);
+        const ingresoNeto = fallbackCalc ? fallbackCalc.ingresoNeto : limpiarNumero(r[11]);
+        const comDuenoPct = fallbackCalc ? fallbackCalc.comDuenoPct : limpiarNumero(r[12]);
+        const gananciaDueno = fallbackCalc ? fallbackCalc.gananciaDueno : limpiarNumero(r[13]);
+        const gananciaMaton = fallbackCalc ? fallbackCalc.gananciaMaton : limpiarNumero(r[14]);
+        const statusPago = String(r[18] ?? "").trim();
+        const notas = String(r[19] ?? "").trim();
+        const anio = parseInt(r[20], 10) || (fecha ? parseInt(fecha.substring(0, 4), 10) : new Date().getFullYear());
+
+        nuevasVentas.push({
+          id: String(id),
+          fecha,
+          lugar,
+          formato,
+          artista,
+          titulo,
+          dueno,
+          precio,
+          metodo,
+          envio,
+          comClip,
+          ingresoNeto,
+          comDuenoPct,
+          gananciaDueno,
+          gananciaMaton,
+          costoUnitario,
+          statusPago,
+          notas,
+          anio
+        });
+      }
+
+      return nuevasVentas;
+    }
+
+    function parsearMatrizResumenDiario(rows) {
+      if (!Array.isArray(rows) || rows.length === 0) return {};
+      const gastos = {};
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (!Array.isArray(r) || !r[0]) continue;
+        const fechaStr = normalizarFechaISO(r[0]);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) continue;
+        gastos[fechaStr] = {
+          renta: limpiarNumero(r[4]),
+          apoyo: limpiarNumero(r[5]),
+          otros: limpiarNumero(r[7])
+        };
+      }
+      return gastos;
+    }
+
+    function parsearMatrizConsignasZero(rows) {
+      if (!Array.isArray(rows) || rows.length === 0) return [];
+      const zeroList = [];
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (!Array.isArray(r)) continue;
+        const idRef = String(r[1] || r[0] || "").trim();
+        if (!/^z-/i.test(idRef)) continue;
+        zeroList.push({
+          idRef,
+          artista: String(r[2] || "").trim(),
+          titulo: String(r[3] || "").trim(),
+          formato: String(r[4] || "LP").trim(),
+          edicion: String(r[5] || "").trim(),
+          estado: String(r[6] || "").trim(),
+          costoBase: limpiarNumero(r[7]),
+          pvp: limpiarNumero(r[8]),
+          status: String(r[11] || "Disponible").trim(),
+          fechaVenta: normalizarFechaISO(r[12]),
+          notas: String(r[13] || "").trim()
+        });
+      }
+      return zeroList;
+    }
+
+    function parsearMatrizCatalogoCDs(rows, ws = null) {
+      if (!Array.isArray(rows) || rows.length === 0) return [];
+      const cds = [];
+      let startIdx = 1;
+
+      for (let i = 0; i < Math.min(rows.length, 6); i++) {
+        const r = rows[i];
+        if (!Array.isArray(r)) continue;
+        const c0 = normalizarEncabezadoCelda(r[0]);
+        const c1 = normalizarEncabezadoCelda(r[1]);
+        if ((c0.includes("artista") || c0.includes("banda")) && (c1.includes("titulo") || c1.includes("album") || c1.includes("disco"))) {
+          startIdx = i + 1;
+          break;
+        }
+      }
+
+      for (let i = startIdx; i < rows.length; i++) {
+        const r = rows[i];
+        if (!Array.isArray(r) || (!r[0] && !r[1])) continue;
+        let linkUrl = "";
+        if (ws && typeof XLSX !== "undefined") {
+          const cellAddress = XLSX.utils.encode_cell({ r: i, c: 3 });
+          const cellObj = ws[cellAddress];
+          if (cellObj && cellObj.f) {
+            const matchUrl = cellObj.f.match(/"(https?:\/\/[^"]+)"/);
+            if (matchUrl) linkUrl = matchUrl[1];
+          } else if (cellObj && cellObj.l && cellObj.l.Target) {
+            linkUrl = cellObj.l.Target;
+          }
+        }
+        if (!linkUrl) {
+          const rawLink = String(r[3] || "").trim();
+          const matchFormulaUrl = rawLink.match(/"(https?:\/\/[^"]+)"/);
+          if (matchFormulaUrl) linkUrl = matchFormulaUrl[1];
+          else if (/^https?:\/\//i.test(rawLink)) linkUrl = rawLink;
+        }
+
+        cds.push({
+          artista: String(r[0] || "").replace(/^'/, "").trim(),
+          titulo: String(r[1] || "").replace(/^'/, "").trim(),
+          precio: limpiarNumero(r[2]),
+          enlace: linkUrl
+        });
+      }
+      return cds;
+    }
+
     async function sincronizarConMaster() {
       if (syncEnCurso) return;
       if (!tieneConfigMaster()) {
@@ -1144,25 +1321,39 @@
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 
         const data = await resp.json();
-        if (!data || !data.ok || !Array.isArray(data.ventas)) {
+        if (!data || data.ok === false) {
+          throw new Error((data && data.error) || "El Master devolvió una respuesta con error.");
+        }
+
+        // 3) Soportar tanto formato de matrices 2D en data.sheets como arreglo directo en data.ventas
+        const sheetsObj = (data.sheets && typeof data.sheets === "object") ? data.sheets : null;
+        let ventasMaster = null;
+
+        if (Array.isArray(data.ventas)) {
+          ventasMaster = data.ventas.map((v, idx) => ({
+            ...v,
+            id: String(v.id ?? (idx + 1)).trim(),
+            fecha: normalizarFechaISO(v.fecha),
+            precio: limpiarNumero(v.precio),
+            envio: limpiarNumero(v.envio),
+            comClip: limpiarNumero(v.comClip),
+            ingresoNeto: limpiarNumero(v.ingresoNeto),
+            comDuenoPct: limpiarNumero(v.comDuenoPct),
+            gananciaDueno: limpiarNumero(v.gananciaDueno),
+            gananciaMaton: limpiarNumero(v.gananciaMaton),
+            costoUnitario: limpiarNumero(v.costoUnitario)
+          }));
+        } else if (sheetsObj && Array.isArray(sheetsObj.Registro_Ventas)) {
+          ventasMaster = parsearMatrizRegistroVentas(sheetsObj.Registro_Ventas, { defaultStartIdx: 2 });
+        }
+
+        if (!Array.isArray(ventasMaster)) {
           throw new Error((data && data.error) || "El Master no devolvió un arreglo válido de ventas.");
         }
 
-        // 3) Combinar ventas del Master (id estrictamente como String) con cualquier venta aún en cola
-        const idsMaster = new Set(data.ventas.map(v => String(v.id ?? "").trim().toUpperCase()));
-        const ventasCombinadas = data.ventas.map((v, idx) => ({
-          ...v,
-          id: String(v.id ?? (idx + 1)).trim(),
-          fecha: normalizarFechaISO(v.fecha),
-          precio: limpiarNumero(v.precio),
-          envio: limpiarNumero(v.envio),
-          comClip: limpiarNumero(v.comClip),
-          ingresoNeto: limpiarNumero(v.ingresoNeto),
-          comDuenoPct: limpiarNumero(v.comDuenoPct),
-          gananciaDueno: limpiarNumero(v.gananciaDueno),
-          gananciaMaton: limpiarNumero(v.gananciaMaton),
-          costoUnitario: limpiarNumero(v.costoUnitario)
-        }));
+        // 4) Combinar ventas del Master (id estrictamente como String) con cualquier venta aún en cola
+        const idsMaster = new Set(ventasMaster.map(v => String(v.id ?? "").trim().toUpperCase()));
+        const ventasCombinadas = ventasMaster.slice();
 
         syncQueue.forEach(item => {
           if (item && item.venta) {
@@ -1174,20 +1365,35 @@
         });
 
         appState.ventas = ventasCombinadas;
+
         if (data.gastosDiarios && typeof data.gastosDiarios === "object") {
           appState.gastosDiarios = data.gastosDiarios;
+        } else if (sheetsObj && Array.isArray(sheetsObj.Resumen_Diario)) {
+          appState.gastosDiarios = parsearMatrizResumenDiario(sheetsObj.Resumen_Diario);
         }
+
         if (Array.isArray(data.consignasZero)) {
           appState.consignasZero = data.consignasZero;
+        } else if (sheetsObj && Array.isArray(sheetsObj.Consignas_Zero)) {
+          appState.consignasZero = parsearMatrizConsignasZero(sheetsObj.Consignas_Zero);
         }
+
         if (Array.isArray(data.catalogoCDs)) {
           appState.catalogoCDs = data.catalogoCDs;
+        } else if (sheetsObj && Array.isArray(sheetsObj.Catalogo_CDs)) {
+          appState.catalogoCDs = parsearMatrizCatalogoCDs(sheetsObj.Catalogo_CDs);
         }
+
         if (Array.isArray(data.catalogoLPs)) {
           appState.catalogoLPs = data.catalogoLPs;
+        } else if (sheetsObj && Array.isArray(sheetsObj["Catálogo_LPs"] || sheetsObj["Catalogo_LPs"])) {
+          appState.catalogoLPs = sheetsObj["Catálogo_LPs"] || sheetsObj["Catalogo_LPs"];
         }
+
         if (Array.isArray(data.consignaLaloMartinez)) {
           appState.consignaLaloMartinez = data.consignaLaloMartinez;
+        } else if (sheetsObj && Array.isArray(sheetsObj["Consigna Lalo Martínez"] || sheetsObj["Consigna_LM"])) {
+          appState.consignaLaloMartinez = sheetsObj["Consigna Lalo Martínez"] || sheetsObj["Consigna_LM"];
         }
 
         const hora = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
@@ -1198,7 +1404,12 @@
 
         const extraCola = resCola.enviadas > 0 ? `\n• ${resCola.enviadas} venta(s) de la cola offline subidas al Master` : "";
         const extraRest = resCola.restantes > 0 ? `\n• ${resCola.restantes} venta(s) siguen en cola local` : "";
-        alert(`¡Sincronización completa con Master!\n• ${data.ventas.length} ventas cargadas desde Registro_Ventas${extraCola}${extraRest}`);
+        alert(
+          `¡Sincronización completa con Master!\n` +
+          `• ${ventasMaster.length} ventas desde Registro_Ventas\n` +
+          `• ${appState.catalogoCDs.length} CDs • ${appState.consignasZero.length} LPs Zero` +
+          `${extraCola}${extraRest}`
+        );
       } catch (err) {
         console.error("Error al sincronizar con Master:", err);
         ultimoEstadoSync = "Error sync";
@@ -1294,117 +1505,25 @@
 
       if (hojaVentas) {
         const rows = XLSX.utils.sheet_to_json(hojaVentas, { header: 1, defval: "" });
-        const nuevasVentas = [];
-        let startIdx = workbook.Sheets["Registro_Ventas"] ? 2 : 0;
-        for (let i = 0; i < Math.min(rows.length, 10); i++) {
-          const primeraCelda = String(rows[i][0] || "").replace(/^\uFEFF/, "").trim().toUpperCase();
-          if (primeraCelda === "ID") {
-            startIdx = i + 1;
-            break;
-          }
-        }
-        for (let i = startIdx; i < rows.length; i++) {
-          const r = rows[i];
-          if (!r || (!r[0] && !r[4] && !r[5])) continue;
-          const rawId = String(r[0] !== null && r[0] !== undefined ? r[0] : "").trim();
-          const id = rawId || String(nuevasVentas.length + 1);
-          const fecha = normalizarFechaISO(r[1]);
-          const lugar = String(r[2] || "El Chorro").trim();
-          const formato = String(r[3] || "CD").trim();
-          const artista = String(r[4] || "").trim();
-          const titulo = String(r[5] || "").trim();
-          const dueno = String(r[6] || "MR").trim();
-          const precio = limpiarNumero(r[7]);
-          const metodo = String(r[8] || "efe").trim();
-          const envio = limpiarNumero(r[9]);
-          const comClip = limpiarNumero(r[10]);
-          const ingresoNeto = limpiarNumero(r[11]);
-          const comDuenoPct = limpiarNumero(r[12]);
-          const gananciaDueno = limpiarNumero(r[13]);
-          const gananciaMaton = limpiarNumero(r[14]);
-          const costoUnitario = limpiarNumero(r[15]);
-          const statusPago = String(r[18] || "").trim();
-          const notas = String(r[19] || "").trim();
-          const anio = parseInt(r[20], 10) || (fecha ? parseInt(fecha.substring(0, 4), 10) : 2026);
-
-          nuevasVentas.push({
-            id, fecha, lugar, formato, artista, titulo, dueno,
-            precio, metodo, envio, comClip, ingresoNeto,
-            comDuenoPct, gananciaDueno, gananciaMaton, costoUnitario,
-            statusPago, notas, anio
-          });
-        }
-        appState.ventas = nuevasVentas;
+        appState.ventas = parsearMatrizRegistroVentas(rows, {
+          defaultStartIdx: workbook.Sheets["Registro_Ventas"] ? 2 : 0
+        });
       }
 
       if (workbook.Sheets["Resumen_Diario"]) {
         const rows = XLSX.utils.sheet_to_json(workbook.Sheets["Resumen_Diario"], { header: 1, defval: "" });
-        const gastos = {};
-        for (let i = 2; i < rows.length; i++) {
-          const r = rows[i];
-          if (!r || !r[0]) continue;
-          const fechaStr = normalizarFechaISO(r[0]);
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) continue;
-          gastos[fechaStr] = {
-            renta: limpiarNumero(r[4]),
-            apoyo: limpiarNumero(r[5]),
-            otros: limpiarNumero(r[7])
-          };
-        }
-        appState.gastosDiarios = gastos;
+        appState.gastosDiarios = parsearMatrizResumenDiario(rows);
       }
 
       if (workbook.Sheets["Consignas_Zero"]) {
         const rows = XLSX.utils.sheet_to_json(workbook.Sheets["Consignas_Zero"], { header: 1, defval: "" });
-        const zeroList = [];
-        for (let i = 5; i < rows.length; i++) {
-          const r = rows[i];
-          const idRef = String(r[1] || r[0] || "").trim();
-          if (!idRef.startsWith("Z-")) continue;
-          zeroList.push({
-            idRef,
-            artista: String(r[2] || "").trim(),
-            titulo: String(r[3] || "").trim(),
-            formato: String(r[4] || "LP").trim(),
-            edicion: String(r[5] || "").trim(),
-            estado: String(r[6] || "").trim(),
-            costoBase: limpiarNumero(r[7]),
-            pvp: limpiarNumero(r[8]),
-            status: String(r[11] || "Disponible").trim(),
-            fechaVenta: normalizarFechaISO(r[12]),
-            notas: String(r[13] || "").trim()
-          });
-        }
-        appState.consignasZero = zeroList;
+        appState.consignasZero = parsearMatrizConsignasZero(rows);
       }
 
       if (workbook.Sheets["Catalogo_CDs"]) {
         const ws = workbook.Sheets["Catalogo_CDs"];
         const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
-        const cds = [];
-        for (let i = 1; i < rows.length; i++) {
-          const r = rows[i];
-          if (!r || (!r[0] && !r[1])) continue;
-          const cellAddress = XLSX.utils.encode_cell({ r: i, c: 3 });
-          const cellObj = ws[cellAddress];
-          let linkUrl = "";
-          if (cellObj && cellObj.f) {
-            const matchUrl = cellObj.f.match(/"(https?:\/\/[^"]+)"/);
-            if (matchUrl) linkUrl = matchUrl[1];
-          } else if (cellObj && cellObj.l && cellObj.l.Target) {
-            linkUrl = cellObj.l.Target;
-          } else if (String(r[3]).startsWith("http")) {
-            linkUrl = String(r[3]).trim();
-          }
-
-          cds.push({
-            artista: String(r[0] || "").replace(/^'/, "").trim(),
-            titulo: String(r[1] || "").replace(/^'/, "").trim(),
-            precio: limpiarNumero(r[2]),
-            enlace: linkUrl
-          });
-        }
-        appState.catalogoCDs = cds;
+        appState.catalogoCDs = parsearMatrizCatalogoCDs(rows, ws);
       }
 
       guardarEnLocalStorage();
